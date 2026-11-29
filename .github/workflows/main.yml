@@ -144,12 +144,24 @@ jobs:
           mkdir -p state docs
 
           # Snapshot generated state/ and docs/ so retries can reset cleanly onto origin/$BRANCH
-          # without ever hitting binary (.docx/.pdf) or JSON rebase conflicts.
+          # without ever hitting binary (.docx/.pdf) or JSON rebase conflicts. Master CVs that
+          # this run rewrote from subscribers' answers (listed in out/cv_updates.txt) travel with them.
           SNAP_DIR="${RUNNER_TEMP:-/tmp}/radar_state_snapshot"
           rm -rf "$SNAP_DIR"
           mkdir -p "$SNAP_DIR"
           cp -a state "$SNAP_DIR/state"
           cp -a docs "$SNAP_DIR/docs"
+          CV_UPDATES=""
+          if [ -f out/cv_updates.txt ]; then
+            while IFS= read -r f; do
+              case "$f" in cvs/*.md) ;; *) continue ;; esac
+              if [ -f "$f" ]; then
+                mkdir -p "$SNAP_DIR/$(dirname "$f")"
+                cp -a "$f" "$SNAP_DIR/$f"
+                CV_UPDATES="$CV_UPDATES $f"
+              fi
+            done < out/cv_updates.txt
+          fi
 
           for attempt in 1 2 3 4; do
             if [ "$attempt" -gt 1 ]; then
@@ -161,9 +173,11 @@ jobs:
               rm -rf state docs
               cp -a "$SNAP_DIR/state" state
               cp -a "$SNAP_DIR/docs" docs
+              for f in $CV_UPDATES; do cp -a "$SNAP_DIR/$f" "$f"; done
             fi
 
             git add -A -- state docs
+            for f in $CV_UPDATES; do git add -- "$f"; done
             if git diff --staged --quiet; then
               echo "No state or docs changes to commit."
               exit 0
