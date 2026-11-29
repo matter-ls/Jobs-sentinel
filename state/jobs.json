@@ -7,7 +7,7 @@
   "location": "Mexico, Guadalajara",
   "team": "",
   "url": "https://flextronics.wd1.myworkdayjobs.com/en-US/Careers/job/Mexico-Guadalajara/Director--Inventory-Control_WD235191-1",
-  "posted_at": "2026-11-28",
+  "posted_at": "2026-11-27",
   "company_industry": "EMS, Hardware & Supply Chain Manufacturing",
   "company_description": "Global Tier-1 Electronics Manufacturing Services (EMS) and supply chain leader ($26B+ revenue) building cloud/data center infrastructure, automotive, healthcare, and industrial hardware, with flagship campuses in Zapopan and Tlajomulco hosting regional operations and Global Business Services (GBS).",
   "loc_class": "jalisco",
@@ -15,7 +15,7 @@
   "first_seen": "2026-11-28",
   "baseline": false,
   "is_new": true,
-  "eff_date": "2026-11-28"
+  "eff_date": "2026-11-27"
  },
  {
   "key": "greenhouse:Toshiba Global Commerce Solutions:5301123007",
@@ -43,7 +43,7 @@
   "location": "Mexico, Guadalajara",
   "team": "",
   "url": "https://flextronics.wd1.myworkdayjobs.com/en-US/Careers/job/Mexico-Guadalajara/Director--Design--Molding---Engineering_WD234211",
-  "posted_at": "2026-11-14",
+  "posted_at": "2026-11-13",
   "company_industry": "EMS, Hardware & Supply Chain Manufacturing",
   "company_description": "Global Tier-1 Electronics Manufacturing Services (EMS) and supply chain leader ($26B+ revenue) building cloud/data center infrastructure, automotive, healthcare, and industrial hardware, with flagship campuses in Zapopan and Tlajomulco hosting regional operations and Global Business Services (GBS).",
   "loc_class": "jalisco",
@@ -51,7 +51,7 @@
   "first_seen": "2026-11-14",
   "baseline": false,
   "is_new": false,
-  "eff_date": "2026-11-14"
+  "eff_date": "2026-11-13"
  },
  {
   "key": "workday:Flex:WD228976",
@@ -61,7 +61,7 @@
   "location": "Mexico, Guadalajara",
   "team": "",
   "url": "https://flextronics.wd1.myworkdayjobs.com/en-US/Careers/job/Mexico-Guadalajara/Director--Operations--NPI-Background--_WD228976",
-  "posted_at": "2026-11-10",
+  "posted_at": "2026-11-09",
   "company_industry": "EMS, Hardware & Supply Chain Manufacturing",
   "company_description": "Global Tier-1 Electronics Manufacturing Services (EMS) and supply chain leader ($26B+ revenue) building cloud/data center infrastructure, automotive, healthcare, and industrial hardware, with flagship campuses in Zapopan and Tlajomulco hosting regional operations and Global Business Services (GBS).",
   "loc_class": "jalisco",
@@ -69,7 +69,7 @@
   "first_seen": "2026-11-08",
   "baseline": true,
   "is_new": false,
-  "eff_date": "2026-11-10"
+  "eff_date": "2026-11-09"
  },
  {
   "key": "workday:Avnet:JR-023909",
@@ -126,6 +126,24 @@
   "eff_date": "2026-11-08"
  },
  {
+  "key": "workday:Flex:WD230884",
+  "company": "Flex",
+  "ats": "workday",
+  "title": "Director, Global Account Management",
+  "location": "Mexico, Guadalajara",
+  "team": "",
+  "url": "https://flextronics.wd1.myworkdayjobs.com/en-US/Careers/job/Mexico-Guadalajara/Director--Global-Account-Management_WD230884",
+  "posted_at": null,
+  "company_industry": "EMS, Hardware & Supply Chain Manufacturing",
+  "company_description": "Global Tier-1 Electronics Manufacturing Services (EMS) and supply chain leader ($26B+ revenue) building cloud/data center infrastructure, automotive, healthcare, and industrial hardware, with flagship campuses in Zapopan and Tlajomulco hosting regional operations and Global Business Services (GBS).",
+  "loc_class": "jalisco",
+  "discovered_now": false,
+  "first_seen": "2026-11-08",
+  "baseline": true,
+  "is_new": false,
+  "eff_date": "2026-11-08"
+ },
+ {
   "key": "workday:Flex:WD231552",
   "company": "Flex",
   "ats": "workday",
@@ -142,24 +160,6 @@
   "baseline": true,
   "is_new": false,
   "eff_date": "2026-11-08"
- },
- {
-  "key": "workday:Flex:WD230884",
-  "company": "Flex",
-  "ats": "workday",
-  "title": "Director, Global Account Management",
-  "location": "Mexico, Guadalajara",
-  "team": "",
-  "url": "https://flextronics.wd1.myworkdayjobs.com/en-US/Careers/job/Mexico-Guadalajara/Director--Global-Account-Management_WD230884",
-  "posted_at": "2026-10-30",
-  "company_industry": "EMS, Hardware & Supply Chain Manufacturing",
-  "company_description": "Global Tier-1 Electronics Manufacturing Services (EMS) and supply chain leader ($26B+ revenue) building cloud/data center infrastructure, automotive, healthcare, and industrial hardware, with flagship campuses in Zapopan and Tlajomulco hosting regional operations and Global Business Services (GBS).",
-  "loc_class": "jalisco",
-  "discovered_now": false,
-  "first_seen": "2026-11-08",
-  "baseline": true,
-  "is_new": false,
-  "eff_date": "2026-10-30"
  },
  {
   "key": "oracle_hcm:JPMorgan Chase:210802450",
