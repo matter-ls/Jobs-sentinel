@@ -3,22 +3,22 @@
   "workday:Flex:WD228976": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "workday:Flex:WD230884": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "workday:Flex:WD231552": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "workday:Flex:WD229135": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "workday:Jabil:J2470435": {
    "first_seen": "2026-11-08",
@@ -28,7 +28,7 @@
   "workday:Avnet:JR-023909": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "workday:HP Inc.:3165460": {
    "first_seen": "2026-11-08",
@@ -43,42 +43,42 @@
   "ashby:Kueski:e1261953-7bcc-45db-a54e-fc2e0bdfbc89": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "workday:Citi:26996393": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "oracle_hcm:JPMorgan Chase:210802450": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "greenhouse:Flexport:7651413": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "workday:Flex:WD234211": {
    "first_seen": "2026-11-14",
    "baseline": false,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "greenhouse:Paystand:7830346003": {
    "first_seen": "2026-11-17",
    "baseline": false,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "greenhouse:Toshiba Global Commerce Solutions:5301123007": {
    "first_seen": "2026-11-24",
    "baseline": false,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   },
   "workday:Flex:WD235191": {
    "first_seen": "2026-11-28",
    "baseline": false,
-   "last_seen": "2026-11-28"
+   "last_seen": "2026-11-29"
   }
  },
  "initialized": true,
@@ -171,22 +171,22 @@
     "workday:Flex:WD228976": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:Flex:WD230884": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:Flex:WD231552": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:Flex:WD229135": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:Jabil:J2470435": {
      "first_seen": "2026-11-08",
@@ -196,17 +196,17 @@
     "workday:Avnet:JR-023909": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:Micron:JR114201": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:HP Inc.:3167635": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:HP Inc.:3165460": {
      "first_seen": "2026-11-08",
@@ -226,49 +226,49 @@
     "ashby:Kueski:e1261953-7bcc-45db-a54e-fc2e0bdfbc89": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:Citi:26996393": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "oracle_hcm:JPMorgan Chase:210802450": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "greenhouse:Flexport:7651413": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:Flex:WD234211": {
      "first_seen": "2026-11-14",
      "baseline": false,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "greenhouse:Paystand:7830346003": {
      "first_seen": "2026-11-17",
      "baseline": false,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "greenhouse:Toshiba Global Commerce Solutions:5301123007": {
      "first_seen": "2026-11-24",
      "baseline": false,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     },
     "workday:Flex:WD235191": {
      "first_seen": "2026-11-28",
      "baseline": false,
-     "last_seen": "2026-11-28"
+     "last_seen": "2026-11-29"
     }
    },
    "initialized": true,
    "relationship": {
-    "edition": 27,
-    "streak_days": 21,
-    "last_briefing_date": "2026-11-28",
+    "edition": 28,
+    "streak_days": 22,
+    "last_briefing_date": "2026-11-29",
     "total_roles_surfaced": 20,
     "total_cvs_tailored": 11,
     "recent_angle_ids": [
@@ -298,7 +298,8 @@
      4,
      6,
      8,
-     10
+     10,
+     12
     ],
     "recent_headlines": [
      "Turn Ambition Into Pipeline Today.",
@@ -327,10 +328,10 @@
      "The Pipeline You Already Have.",
      "A lean pipeline changes how you walk into meetings.",
      "A single pass only prices one day.",
-     "Global teams in Guadalajara hire across all of Mexico."
+     "Global teams in Guadalajara hire across all of Mexico.",
+     "Your fifteen-year record does not need to rush."
     ],
     "recent_story_beats": [
-     "Ed. #16 (2026-11-21): Edition sixteen navigated a quiet Saturday market, maintaining the fourteen-day streak and focusing on profile hygiene.",
      "Ed. #17 (2026-11-21): Edition seventeen maintained our fourteen-day streak through a quiet Saturday sweep, keeping Lucas focused on pipeline hygiene.",
      "Ed. #18 (2026-11-22): Lucas and Lucy maintain operational calm during a quiet market, leveraging existing pipeline momentum and reinforcing critical process hygiene.",
      "Ed. #19 (2026-11-23): Edition nineteen maintained operational calm during a quiet market sweep, reinforcing Lucas in his executive posture.",
@@ -341,9 +342,10 @@
      "Ed. #24 (2026-11-25): Quiet day: no new roles; Lucy wrote in the 'Wish lists, not checklists' spirit and asked Lucas for the play 'reread_cv'.",
      "Ed. #25 (2026-11-26): Edition 25 marked a 19-day streak with zero new matches, prompting Lucas to prune his open applications.",
      "Ed. #26 (2026-11-27): Briefing 26 framed rejection as pricing data on a zero-match day, giving Lucas his evening back.",
-     "Ed. #27 (2026-11-28): Briefing 27 noted a zero-match Saturday, highlighted Jalisco as a global hub, and asked Lucas to define his next role in one sentence."
+     "Ed. #27 (2026-11-28): Briefing 27 noted a zero-match Saturday, highlighted Jalisco as a global hub, and asked Lucas to define his next role in one sentence.",
+     "Ed. #28 (2026-11-29): Briefing 28 marked a 22-day streak with zero new matches, reminding Lucas of his 15-year record and prompting a follow-up."
     ],
-    "last_micro_challenge": "Write one sentence that says what you want your next role to be, and put it somewhere you will see it tomorrow morning.",
+    "last_micro_challenge": "Open your email right now and send a two-line follow-up on the last application you submitted.",
     "last_spotlight_company": "Toshiba Global Commerce Solutions",
     "last_briefing_source": "gemini",
     "recent_spotlight_keys": [],
@@ -355,7 +357,8 @@
      1,
      0,
      7,
-     4
+     4,
+     2
     ],
     "recent_move_ids": [
      "tune_radar",
@@ -365,7 +368,8 @@
      "reread_cv",
      "clean_pipeline",
      "take_it_back",
-     "next_role_line"
+     "next_role_line",
+     "follow_up"
     ],
     "recent_messages": [
      "Lucas, we swept 109 portals overnight and found zero new matches. With 13 open roles already on your board from our 20 briefings, use this quiet Monday hour to move deliberately. Unhurried attention is your edge.",
@@ -375,7 +379,8 @@
      "Lucas, nothing new matched overnight, which makes today a good day to look at what is already in motion: the roles I sent earlier remain open. A quiet morning is the right time to nudge one of them forward, or to decide which ones you no longer want.",
      "Lucas, two live conversations outside Google change how you walk into every meeting inside it. Nothing new matched across 109 portals overnight, which makes today ideal for tending the 14 roles already on our board. On day 19 of this streak, a lean pipeline you actually want beats a crowded list you ignore.",
      "Lucas, a pass from one employer only tells us how they priced your Google and Process Mining background on one day. Zero new roles matched across 109 portals last night, so take your evening back.",
-     "Lucas, Guadalajara and Zapopan sit at the center of global operations in Mexico, and those same employers also hire remotely across the country. Last night we checked 109 portals, and nothing new cleared our bar, though 14 earlier roles remain open. For someone who built data-driven capabilities at AstraZeneca and Wizeline, patience comes naturally. Write one sentence today saying what you want your next role to be, and keep it where you will see it tomorrow."
+     "Lucas, Guadalajara and Zapopan sit at the center of global operations in Mexico, and those same employers also hire remotely across the country. Last night we checked 109 portals, and nothing new cleared our bar, though 14 earlier roles remain open. For someone who built data-driven capabilities at AstraZeneca and Wizeline, patience comes naturally. Write one sentence today saying what you want your next role to be, and keep it where you will see it tomorrow.",
+     "Lucas, what happens when you give yourself one minute before nine on a Sunday? Over fifteen years at places like AstraZeneca, HPE, and IBM, you built data-driven operations from the ground up. That kind of track record does not rush. We swept 109 portals overnight and found zero new matches today, leaving 14 open roles on your board. Take this calm morning to send a two-line follow-up on the last application you submitted."
     ],
     "recent_plays": [
      "Reply to this email with one specific role title you would love to see on our radar this week.",
@@ -385,13 +390,14 @@
      "Re-open the latest CV I tailored for you, read the summary once, and note one win you want to lead with in interviews.",
      "List every open application you have right now and close the ones you no longer want so your shortlist stays sharp.",
      "Close every job board tab tonight and step away from your screen, because I am watching the market for you.",
-     "Write one sentence that says what you want your next role to be, and put it somewhere you will see it tomorrow morning."
+     "Write one sentence that says what you want your next role to be, and put it somewhere you will see it tomorrow morning.",
+     "Open your email right now and send a two-line follow-up on the last application you submitted."
     ],
     "last_variety": {
-     "lens": "Jalisco is a hub",
-     "shape": "letter",
-     "play": "next_role_line",
-     "closest_recent_note": 0.14
+     "lens": "Momentum before nine",
+     "shape": "question",
+     "play": "follow_up",
+     "closest_recent_note": 0.19
     }
    },
    "rejected_matches": {
@@ -416,6 +422,26 @@
      "<CAPtZqpK5KTzdgBzdFFcxUK1nd7=xTL46FFmWEoibmTqEJNUXqg@mail.gmail.com>"
     ],
     "pending_ack": []
+   },
+   "conversation": {
+    "asked": [
+     {
+      "id": "gemini:1eb938b7a11c",
+      "kind": "gemini",
+      "role": "Senior Manager, Process Mining — Global Business Services (GBS)",
+      "company": "AstraZeneca",
+      "question": "At AstraZeneca, how large was the distributed Process Mining team you built, and what exact multi-million-dollar ROI did your CI roadmap deliver?",
+      "why": "Proves executive-level team scale and quantified financial impact for GBS and Process Mining leadership roles.",
+      "apply": "merge",
+      "asked_on": "2026-11-29",
+      "times": 1
+     }
+    ],
+    "answers": [],
+    "pending": [],
+    "pending_ack": [],
+    "seen_ids": [],
+    "facts": {}
    }
   },
   "monica": {
@@ -1035,6 +1061,14 @@
      "sig": "flex|program management manager p l experience|",
      "score": 52
     }
+   },
+   "conversation": {
+    "asked": [],
+    "answers": [],
+    "pending": [],
+    "pending_ack": [],
+    "seen_ids": [],
+    "facts": {}
    }
   },
   "ewerson": {
@@ -1760,6 +1794,14 @@
      "sig": "procter & gamble|health account executive guadalajara|",
      "score": 45
     }
+   },
+   "conversation": {
+    "asked": [],
+    "answers": [],
+    "pending": [],
+    "pending_ack": [],
+    "seen_ids": [],
+    "facts": {}
    }
   },
   "luis": {
@@ -2850,6 +2892,14 @@
      "<1C7C2DE7-0499-4C25-998C-75707A6519EE@gmail.com>"
     ],
     "pending_ack": []
+   },
+   "conversation": {
+    "asked": [],
+    "answers": [],
+    "pending": [],
+    "pending_ack": [],
+    "seen_ids": [],
+    "facts": {}
    }
   },
   "test": {
@@ -3114,6 +3164,14 @@
      "play": "research_block",
      "closest_recent_note": 0.16
     }
+   },
+   "conversation": {
+    "asked": [],
+    "answers": [],
+    "pending": [],
+    "pending_ack": [],
+    "seen_ids": [],
+    "facts": {}
    }
   }
  }
