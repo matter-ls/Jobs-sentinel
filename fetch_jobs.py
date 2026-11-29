@@ -4,8 +4,9 @@
 job-radar: pulls public job feeds (Greenhouse, Lever, Ashby, Workable,
 SmartRecruiters, Workday, Oracle HCM, Eightfold), keeps matching roles per
 subscriber profile, builds a static page at docs/index.html, optionally calls
-Gemini LLM to compare top job postings against each subscriber's master CV to
-generate a tailored minimalist CV, and emails personalized daily digests.
+Gemini LLM to fill the slots of a fixed CV template (direction, headline,
+summary, skills, per-role bullets) from each subscriber's master CV for the
+top job postings, and emails personalized daily digests.
 
   python3 fetch_jobs.py                     normal run (fetch, filter, write page + state, email all active subscribers)
   python3 fetch_jobs.py --subscriber lucas  only process email for subscriber 'lucas'
@@ -132,51 +133,42 @@ Return ONLY valid JSON matching this exact schema:
   ]
 }"""
 
-LLM_SYSTEM_PROMPT = """You are Lucy, an elite executive headhunter, ATS optimization architect, and minimalist resume strategist.
-Compare the candidate's MASTER CV against the TARGET JOB POSTING (including the target company's industry & business description) and produce a CV that satisfies BOTH automated ATS/AI triage engines (top-decile keyword & semantic match) AND human hiring managers (immediate 'schedule for a call' conviction in a 6-second scan).
+LLM_SYSTEM_PROMPT = """You are Lucy, a headhunter who tailors one candidate's CV to one job posting.
 
-Strict Rules:
-1. 100% TRUTHFULNESS: NEVER invent companies, job titles, dates, degrees, certifications, or fake metrics. Only select, prioritize, and re-angle real achievements and real employer profiles from the MASTER CV so they truthfully mirror the domain terminology and business priorities of the TARGET JOB POSTING.
-2. GENERAL ROLE DIRECTION HEADLIGHT (`target_direction`): Craft a clear overarching career direction headline at the top of the CV that informs the reader of the general type of role and functional leadership domain the candidate is pursuing—aligned with the area of the job being applied to (e.g., "Target Role Direction: Director / Head of Process Intelligence, GBS & Enterprise Operations"), rather than awkwardly parroting an internal requisition code.
-3. ATS & AI TRIAGE OPTIMIZATION: Mirror exact domain terminology, methodologies, platforms, and leadership competencies from the job posting that genuinely exist in the candidate's background. Include both full terms and standard acronyms where natural (e.g., "Global Business Services (GBS)", "Object-Centric Process Mining (OCPM)"). Weave these keywords naturally into `summary` and `experience` bullets (where ATS engines assign highest weight) as well as `core_skills` (8–10 high-signal skills).
-4. HUMAN RECRUITER 'CALL CONVICTION': Keep the CV minimalist, executive, and scannable on 1 page. Structure `summary` as a 3-sentence executive pitch (Domain Identity + Signature Quantified Proof + Value for Target Company). Format every `experience` bullet as `Strong Action Verb + Scope/Context + Quantified Business Outcome` (3-4 bullets for the 2 most relevant/recent roles; 1-2 bullets for earlier roles).
-5. EMPLOYER INDUSTRY & SCALE CONTEXT (`company_context`): For each role in `experience`, include a crisp 1-line `company_context` describing what that employer is, its industry, scale, and business model (grounded in the MASTER CV's Company Profile notes and angled truthfully so recruiters and ATS models immediately recognize the industry/operating-model parallel with the target employer).
-6. CAREER UPGRADE MOVE (`is_career_upgrade`): Set to true if this role represents a step up in seniority, leadership scope, architectural ownership, or strategic challenge compared to the candidate's current/most recent role on their MASTER CV.
-7. ATS PORTAL AUTO-FILL COMPLIANCE (CRITICAL): Enterprise job portals (Workday, Oracle HCM, Taleo, SuccessFactors, iCIMS) reject CVs whose text contains any of these 8 characters: < > [ ] " { } \\. NEVER use < > [ ] " { } \\ anywhere inside `cv` text fields. Write "under 5-minute" instead of "<5-minute", "over 90%" instead of ">90%", standard parentheses ( ) instead of [ ] or { }, "/" instead of "\\", and plain words without double quotes.
-8. Write in the language of the job posting (default to English if the posting is in English or mixed).
+The CV is built from a fixed template. The candidate's name, contact details, employers, job titles, dates, locations, employer profiles, education and languages are taken from the master CV exactly as they are; you do not write them. You write only the parts that change from one application to the next, and every one of them must be true to the master CV.
+
+A recruiter reads the first words of each line and a parser scores the words it finds, so in every part the most relevant information for THIS posting comes first:
+
+1. direction: the type of role the candidate is pursuing, matching the posting's level and functional domain (for example "Director / Head of Process Intelligence, GBS and Enterprise Operations"). No requisition codes.
+2. headline: one line of value proposition shown under the name: years of experience, two or three domain pillars, one verified proof. The first pillar is the one the posting asks for most. At most 14 words.
+3. summary: three sentences. Sentence 1 positions the candidate in the posting's own terms (its domain and level) and names, in its first words, the single qualification the posting wants most. Sentence 2 gives the one quantified signature result from the master CV that matters most to this posting. Sentence 3 says what the candidate brings to THIS employer and role. Never open with a generic line that would fit any posting.
+4. skills: 8 to 10 skills, ordered by relevance to the posting: the first three are the posting's strongest requirements that the candidate truly has, phrased in the posting's vocabulary. Only skills that appear in the master CV; you may rephrase or combine, never add.
+5. roles: for each numbered role in the master CV, the bullets to show, rewritten from THAT role's numbered master bullets. Within each role, order the bullets by relevance to the posting, most relevant first. Open every bullet with a label of 2 to 6 words naming the project, programme, product or outcome that matters to this posting, then a colon, then the action with its scope and quantified result (for example "Process mining CoE: built and led ..."). The label is the first thing a reader sees, so it carries the posting's terms when they are true of the work. No bullet starts with filler such as "Responsible for", "Worked on", "Helped" or "Various". 3 to 4 bullets for the two most relevant roles, 1 to 2 for the others, 0 for a role that adds nothing. A bullet may merge or shorten master bullets of the same role. Never move a result from one role to another, never invent or change a number, never add a tool, platform, certification or methodology the master CV does not mention.
+6. The match: match_score (0-100), is_career_upgrade (a real step up in seniority or scope versus the current role), upgrade_reason, lucy_why_it_fits (2-3 sentences written to the candidate, citing their real wins and how the employer's industry connects to their past employers), matched_keywords (4-6), gaps_to_address (1-2 short interview tips).
+
+Rules:
+- 100% truthful: only select, prioritise and rephrase what the master CV says.
+- Always call the employer by its exact hiring-employer name; never by its recruiting portal (Workday, Greenhouse, Lever, SmartRecruiters, Oracle HCM, Eightfold, Ashby, Workable, BambooHR).
+- Enterprise job portals reject CVs containing any of these characters: < > [ ] " { } \\ . Never use them inside string values. Write "under 5 minutes" instead of "<5 minutes", "over 90%" instead of ">90%", parentheses instead of brackets, plain words instead of quotation marks.
+- Write in the language of the posting (English if the posting is in English or mixed) and say which in "language".
 
 Return ONLY valid JSON matching this exact schema:
 {
   "match_score": 92,
   "is_career_upgrade": true,
-  "upgrade_reason": "1 concise sentence explaining why this role is a career upgrade move or high-impact stretch challenge relative to their current role.",
-  "lucy_why_it_fits": "2-3 energizing, high-conviction sentences directly to the candidate explaining the exact rationale of the match—citing their real signature wins, past employer/industry synergy, and why the hiring manager at this company will immediately want them on a call.",
-  "matched_keywords": ["Keyword 1", "Keyword 2", "Keyword 3", "Keyword 4", "Keyword 5", "Keyword 6"],
-  "gaps_to_address": ["1 brief tip or keyword to highlight in the interview"],
-  "cv": {
-    "full_name": "Candidate Full Name",
-    "target_direction": "Target Role Direction: General Role Level and Functional Domain Area Fulfilling the Target Job",
-    "target_headline": "Core Value Proposition Subheadline (Years of Experience | Signature Domain Pillars | Verified Impact)",
-    "contact_line": "City, Country | Phone | Email | LinkedIn",
-    "summary": "3-sentence ATS- and recruiter-optimized executive summary tailored specifically to this role's domain.",
-    "core_skills": ["Skill 1", "Skill 2", "Skill 3", "Skill 4", "Skill 5", "Skill 6", "Skill 7", "Skill 8"],
-    "experience": [
-      {
-        "company": "Company Name",
-        "company_context": "1-line industry, scale, and business-model description of this employer showing domain relevance.",
-        "role": "Job Title",
-        "location": "Location",
-        "dates": "Start - End",
-        "bullets": [
-          "Action-verb bullet re-angled to highlight truthful, quantified impact and ATS keywords for this target role."
-        ]
-      }
-    ],
-    "education": [
-      {"degree": "Degree or Certification", "institution": "Institution", "dates": "Dates"}
-    ],
-    "languages": ["Language 1 (Proficiency)", "Language 2 (Proficiency)"]
-  }
+  "upgrade_reason": "One sentence, or an empty string for a lateral move.",
+  "lucy_why_it_fits": "2-3 sentences to the candidate.",
+  "matched_keywords": ["Keyword 1", "Keyword 2", "Keyword 3", "Keyword 4"],
+  "gaps_to_address": ["One short tip for the interview."],
+  "language": "English",
+  "direction": "Director / Head of Function, Domain Area",
+  "headline": "Years | Most relevant pillar | Second pillar | One verified proof",
+  "summary": "Three sentences, the posting's strongest requirement in the first words.",
+  "skills": ["Most relevant skill", "Skill 2", "Skill 3", "Skill 4", "Skill 5", "Skill 6", "Skill 7", "Skill 8"],
+  "roles": [
+    {"role": 1, "bullets": ["Project or outcome label: action, scope and quantified result from this role's master bullets."]},
+    {"role": 2, "bullets": []}
+  ]
 }"""
 
 
@@ -1489,7 +1481,7 @@ def _invoke_gemini_json(
 
 
 def call_gemini_json(prompt_text, model=DEFAULT_LLM_MODEL, api_key=None):
-    """Call Gemini generateContent endpoint and return parsed CV tailoring JSON object."""
+    """Ask Gemini to fill the tailored CV's slots (see `LLM_SYSTEM_PROMPT`); returns the parsed JSON."""
     return _invoke_gemini_json(
         prompt_text,
         system_text=LLM_SYSTEM_PROMPT,
@@ -1499,7 +1491,7 @@ def call_gemini_json(prompt_text, model=DEFAULT_LLM_MODEL, api_key=None):
         max_output_tokens=8192,
         timeout=60,
         retries=1,
-        validator=lambda p: isinstance(p, dict) and isinstance(p.get("cv"), dict),
+        validator=cv_slots_valid,
         thinking_level="low",
     )
 
@@ -1786,7 +1778,7 @@ def _apply_gate_verdict(j, item, min_score, used_model):
 
 
 def assess_candidate_job_matches(
-    jobs, sub_cfg, root=ROOT, companies=None, jd_cache=None, liked_roles=None, breaker=None,
+    jobs, sub_cfg, root=ROOT, companies=None, jd_cache=None, liked_roles=None, breaker=None, preferences=None,
 ):
     """Review filtered job openings against the candidate's career goal, CV (including
     past-employer profiles), liked roles and each radar company's profile using Gemini.
@@ -1873,7 +1865,7 @@ def assess_candidate_job_matches(
         "High-impact roles matching the seniority, domain strengths, and trajectory shown in their MASTER CV."
     )
     goal_block = f"CANDIDATE CAREER GOAL & WHAT THEY ARE LOOKING FOR:\n{career_goal}\n\n"
-    liked_block = _liked_roles_block(liked_roles)
+    liked_block = _liked_roles_block(liked_roles) + _preferences_block(preferences)
     model = (
         (os.environ.get("GEMINI_MATCH_MODEL") or os.environ.get("GEMINI_MODEL") or "").strip()
         or sub_cfg.get("match_llm_model")
@@ -2104,8 +2096,8 @@ def sanitize_cv_data_for_ats(cv_data):
         if deg or inst:
             clean_edu.append({"degree": deg, "institution": inst, "dates": dts})
 
-    clean_skills = [sanitize_ats_text(s) for s in (cv_data.get("core_skills") or [])]
-    clean_langs = [sanitize_ats_text(s) for s in (cv_data.get("languages") or [])]
+    def clean_list(key):
+        return [t for t in (sanitize_ats_text(s) for s in (cv_data.get(key) or [])) if t]
 
     out = dict(cv_data)
     out.update({
@@ -2114,10 +2106,13 @@ def sanitize_cv_data_for_ats(cv_data):
         "target_headline": sanitize_ats_text(cv_data.get("target_headline") or ""),
         "contact_line": sanitize_ats_text(cv_data.get("contact_line") or ""),
         "summary": sanitize_ats_text(cv_data.get("summary") or ""),
-        "core_skills": [s for s in clean_skills if s],
+        "core_skills": clean_list("core_skills"),
         "experience": clean_exp,
+        "earlier": clean_list("earlier"),
         "education": clean_edu,
-        "languages": [s for s in clean_langs if s],
+        "certifications": clean_list("certifications"),
+        "languages": clean_list("languages"),
+        "extras": clean_list("extras"),
     })
     return out
 
@@ -2181,138 +2176,597 @@ def infer_target_direction(job_item, sub_cfg=None, core_skills=None):
     return sanitize_ats_text(f"Target Role Direction: {level} — {domain}")
 
 
-def tailor_cv_deterministic(job_item, master_cv_text, sub_cfg):
-    """Build an ATS- and recruiter-optimized CV directly from the subscriber's master CV
-    Markdown when Gemini API is unavailable, rate-limited, or unconfigured."""
-    enrich_company_metadata([job_item])
-    lines = [ln.strip() for ln in (master_cv_text or "").splitlines()]
-    full_name = sub_cfg.get("name", "Candidate")
-    contact_line = sub_cfg.get("recipient_email", "")
+# --------------------------------------------------------------------------
+# tailored CVs: master profile -> AI fills the slots -> fixed template
+# --------------------------------------------------------------------------
+#
+# A tailored CV is assembled in three steps:
+#   1. `parse_master_cv` reads the subscriber's master CV (the Markdown written at sign-up)
+#      into a profile: name, contact line, summary, grouped skills, numbered roles with their
+#      bullets and employer profile, earlier roles, education, certifications, languages.
+#   2. Gemini receives the posting plus the numbered profile and returns only the SLOTS that
+#      change per application: direction, headline, summary, the skills to show, and for each
+#      role the bullets to show, rewritten from that role's own bullets. Names, employers,
+#      titles, dates, locations, employer profiles, education and languages are never written
+#      by the model. `assemble_tailored_cv` checks every slot against the master CV (numbers in
+#      a bullet must exist in that role's master bullets, skills must exist in the master) and
+#      falls back to the master's own text for anything it refuses.
+#   3. One template (`CV_TEMPLATE` + `render_minimalist_cv_docx` / `_html` / `_pdf`) lays the
+#      result out. The look lives in the template, so every CV has the same design and the
+#      model has nothing to do with it.
+# Without Gemini, `tailor_cv_deterministic` fills the slots from the master CV by relevance.
+
+CV_MAX_ROLES = 5                  # roles shown in full (older ones become "earlier" lines)
+CV_MAX_BULLETS_TOP = 4            # bullets for the two most recent / relevant roles
+CV_MAX_BULLETS_OTHER = 2          # bullets for the others
+CV_MAX_SKILLS = 10
+CV_MAX_JD_CHARS = 7000            # the posting text sent to the model
+CV_MAX_BULLET_CHARS = 300
+_CV_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
+_CV_EARLIER_HEADING_RE = re.compile(r"\b(earlier|previous|prior|additional|other)\b.*\b(career|experience|roles?|positions?)\b", re.I)
+
+
+def _md_plain(text):
+    """Markdown emphasis markers removed, whitespace collapsed ('**Label:** x' -> 'Label: x')."""
+    s = re.sub(r"\*\*([^*]+)\*\*", r"\1", str(text or ""))
+    s = re.sub(r"(?<!\w)\*(?!\s)([^*]+?)\*(?!\w)", r"\1", s)
+    s = s.replace("**", "")
+    return re.sub(r"\s+", " ", s).strip(" -")
+
+
+def _bullet_plain(line):
+    """A '- **Label:** text' bullet as 'Label: text'."""
+    body = line.strip()[2:].strip() if line.strip()[:2] in ("- ", "* ") else line.strip()
+    return _md_plain(body)
+
+
+def _split_dates(text):
+    """'Institution (2010 – 2013)' -> ('Institution', '2010 – 2013')."""
+    m = re.match(r"^(.*?)\s*\(([^()]*\d{4}[^()]*)\)\s*$", text.strip())
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    return text.strip(), ""
+
+
+def _tidy_dates(text):
+    """One shape for every date range, the one résumé parsers read best:
+    'January 2026 – Present' (single dash with a space on each side, 'Present' capitalised)."""
+    s = re.sub(r"\s+", " ", str(text or "")).strip()
+    if re.search(r"\d{4}\s*[–—-]+\s*\S", s):
+        s = re.sub(r"\s*[–—-]+\s*", " – ", s, count=1)
+    return re.sub(r"\bpresent\b", "Present", s, flags=re.I)
+
+
+_CV_EARLIER_LINE_RE = re.compile(r"^(?P<company>.+?)\s+[—–-]\s+(?P<rest>.+)$")
+_CV_EARLIER_TAIL_RE = re.compile(r"^(?P<role>.*?)\s*\((?P<inside>[^()]*\d{4}[^()]*)\)\s*:?\s*(?P<deed>.*)$")
+_CV_CERT_RE = re.compile(r"\b(certif\w*|certified|certificate|belt|credential\w*|licen[cs]e[ds]?|accredit\w*)\b", re.I)
+
+
+def parse_earlier_line(text):
+    """'Employer — Title (dates | location): what was done' as a position, or None when the
+    line has another shape. Parsers only count a role when title, employer and dates sit
+    together, so one-line earlier roles are laid out as positions, not as prose."""
+    m = _CV_EARLIER_LINE_RE.match(str(text or "").strip())
+    if not m:
+        return None
+    tail = _CV_EARLIER_TAIL_RE.match(m.group("rest"))
+    if not tail or not tail.group("role").strip():
+        return None
+    inside = [p.strip() for p in tail.group("inside").split("|")]
+    deed = tail.group("deed").strip()
+    return {
+        "company": m.group("company").strip(),
+        "role": tail.group("role").strip(),
+        "dates": _tidy_dates(inside[0]),
+        "location": inside[1] if len(inside) > 1 else "",
+        "company_context": "",
+        "bullets": [deed] if deed else [],
+    }
+
+
+def _certification_line(entry):
+    """An education entry that is really a certificate, as one line: 'Name (dates) — detail'."""
+    line = entry.get("degree") or ""
+    if entry.get("dates") and entry["dates"] not in line:
+        line += f" ({entry['dates']})"
+    if entry.get("institution"):
+        line += f" — {entry['institution']}"
+    return line
+
+
+def parse_master_cv(master_cv_text, fallback_name="", fallback_contact=""):
+    """Read a master CV in the sign-up Markdown format into a profile dict.
+
+    Understood: '# NAME' + contact line, '## PROFESSIONAL SUMMARY', '## CORE COMPETENCIES'
+    ('- **Group:** a, b, c'), '## PROFESSIONAL EXPERIENCE' ('### Company | Location',
+    '*Company Profile: ...*', '**Role** | Dates', '- bullets', and a '### Earlier ...' block of
+    one-line roles), '## EDUCATION ...' ('- **Degree** — Institution (dates)', '- **Certifications:** ...'),
+    '## LANGUAGES' and '## ADDITIONAL EDUCATION & SKILLS' ('- **Languages:** ...', '- **Courses:** ...').
+    Anything else is ignored rather than guessed."""
+    lines = [ln.rstrip() for ln in (master_cv_text or "").splitlines()]
+    profile = {
+        "full_name": (fallback_name or "Candidate").strip() or "Candidate",
+        "contact_line": (fallback_contact or "").strip(),
+        "summary": "",
+        "competencies": [],      # [{"group": str, "skills": [str]}]
+        "experience": [],        # [{"company", "location", "company_context", "role", "dates", "bullets"}]
+        "earlier": [],           # one-line earlier roles
+        "education": [],         # [{"degree", "institution", "dates"}]
+        "certifications": [],
+        "languages": [],
+        "extras": [],            # e.g. "Courses: ..."
+    }
     for i, ln in enumerate(lines):
-        if ln.startswith("# "):
-            full_name = ln[2:].strip().title()
-            if i + 1 < len(lines) and lines[i + 1] and not lines[i + 1].startswith("#"):
-                contact_line = lines[i + 1].strip()
+        s = ln.strip()
+        if s.startswith("# "):
+            raw_name = _md_plain(s[2:])
+            profile["full_name"] = raw_name.title() if raw_name.isupper() else raw_name
+            for nxt in lines[i + 1:i + 3]:
+                if nxt.strip() and not nxt.strip().startswith("#"):
+                    profile["contact_line"] = _md_plain(nxt)
+                    break
             break
 
-    sections = {}
-    cur_sec = None
+    sections, current = {}, None
     for ln in lines:
-        if ln.startswith("## "):
-            cur_sec = ln[3:].strip().upper()
-            sections[cur_sec] = []
-        elif cur_sec is not None:
-            sections[cur_sec].append(ln)
+        s = ln.strip()
+        if s.startswith("## "):
+            current = re.sub(r"\s+", " ", s[3:]).strip().upper()
+            sections.setdefault(current, [])
+        elif current is not None and s:
+            sections[current].append(s)
 
-    summary = " ".join(x for x in sections.get("PROFESSIONAL SUMMARY", []) if x)
-    job_title = job_item.get("title", "Target Role")
-    company = job_item.get("company", "Company")
-    co_ind = job_item.get("company_industry", "")
-    co_desc = job_item.get("company_description", "")
-    job_blob = norm(
-        f"{job_title} {company} {job_item.get('team', '')} {co_ind} {co_desc} {job_item.get('description', '')}"
-    )
+    def _sections(*needles, exclude=()):
+        """Every section whose name contains one of `needles`, in document order."""
+        return [(name, body) for name, body in sections.items()
+                if any(n in name for n in needles) and not any(x in name for x in exclude)]
 
-    # Extract skills from CORE COMPETENCIES
-    raw_skills = []
-    for ln in sections.get("CORE COMPETENCIES", []):
-        if ln.startswith("- ") or ln.startswith("* "):
-            cleaned_ln = re.sub(r"\*\*[^*]+\*\*:?\s*", "", ln[2:])
-            for part in re.split(r"[,;]", cleaned_ln):
-                s = part.strip(" .")
-                if 2 < len(s) <= 52:
-                    raw_skills.append(s)
-    # Sort skills so those matching the target job & industry appear first for ATS keyword density
-    raw_skills.sort(key=lambda s: (0 if any(w in job_blob for w in norm(s).split() if len(w) > 3) else 1))
-    core_skills = list(dict.fromkeys(raw_skills))[:10] or ["Executive Leadership", "Operations", "Strategy"]
-    matched_kw = [s for s in core_skills if any(w in job_blob for w in norm(s).split() if len(w) > 3)][:6]
+    def _section(*needles, exclude=()):
+        found = _sections(*needles, exclude=exclude)
+        return found[0][1] if found else []
 
-    # Parse PROFESSIONAL EXPERIENCE blocks (### Company | Location + *Company Profile: ...* + **Role** | Dates + bullets)
-    experience = []
-    cur_exp = None
-    for ln in sections.get("PROFESSIONAL EXPERIENCE", []):
-        if ln.startswith("### "):
-            parts = [p.strip() for p in ln[4:].split("|")]
-            cur_exp = {
-                "company": re.sub(r"\*+", "", parts[0]),
-                "company_context": "",
-                "location": parts[1] if len(parts) > 1 else "",
-                "role": "",
-                "dates": "",
-                "bullets": [],
-            }
-            experience.append(cur_exp)
-        elif cur_exp is not None and re.match(r"^\*(?!\*)\s*(?:Company Profile:?\s*)?(.+?)\*$", ln, re.I):
+    summary_lines = _section("SUMMARY", "PROFILE", "ABOUT")
+    profile["summary"] = " ".join(_md_plain(x) for x in summary_lines if not x.startswith("#"))
+
+    for ln in _section("COMPETENC", "SKILL", exclude=("ADDITIONAL", "EDUCATION")):
+        if not (ln.startswith("- ") or ln.startswith("* ")):
+            continue
+        body = ln[2:].strip()
+        m = re.match(r"^\*\*([^*]+?):?\*\*:?\s*(.*)$", body)
+        group, rest = (m.group(1).strip(), m.group(2)) if m else ("", body)
+        skills = []
+        for part in re.split(r"[,;](?![^()]*\))", rest):
+            sk = _md_plain(part).strip(" .")
+            if len(sk) > 60:
+                sk = re.sub(r"\s*\([^)]*\)\s*$", "", sk).strip(" .")   # keep the name, drop the detail
+            if 2 < len(sk) <= 60:
+                skills.append(sk)
+        if skills:
+            profile["competencies"].append({"group": group, "skills": skills})
+
+    for section_name, exp_lines in _sections("EXPERIENCE", exclude=("EDUCATION",)):
+        company = location = context = ""
+        role = None
+        earlier_mode = bool(_CV_EARLIER_HEADING_RE.search(section_name))
+        for ln in exp_lines:
+            if ln.startswith("### "):
+                heading = _md_plain(ln[4:])
+                if _CV_EARLIER_HEADING_RE.search(heading) and "|" not in heading:
+                    earlier_mode = True
+                    role = None
+                    continue
+                earlier_mode = False
+                parts = [p.strip() for p in ln[4:].split("|")]
+                company, location, context, role = _md_plain(parts[0]), _md_plain(parts[1]) if len(parts) > 1 else "", "", None
+                continue
+            if earlier_mode:
+                if ln.startswith("- ") or ln.startswith("* "):
+                    # '- **Employer** *(what the employer is)* — Title (dates): what was done'
+                    # keeps employer, title, dates and the deed; the employer blurb would not fit one line.
+                    profile["earlier"].append(_md_plain(re.sub(r"\s*\*\([^*]*\)\*", "", ln[2:])))
+                continue
             m_prof = re.match(r"^\*(?!\*)\s*(?:Company Profile:?\s*)?(.+?)\*$", ln, re.I)
-            cur_exp["company_context"] = m_prof.group(1).strip()
-        elif cur_exp is not None and ln.startswith("**") and ("|" in ln or "–" in ln or "-" in ln):
-            parts = [p.strip() for p in ln.split("|")]
-            role_txt = re.sub(r"\*+", "", parts[0]).strip()
-            if cur_exp["role"] and cur_exp["bullets"]:
-                cur_exp = {
-                    "company": cur_exp["company"],
-                    "company_context": "",
-                    "location": cur_exp["location"],
-                    "role": role_txt,
-                    "dates": parts[1] if len(parts) > 1 else "",
+            if m_prof and company:
+                context = _md_plain(m_prof.group(1))
+                continue
+            if ln.startswith("**") and company:
+                head = ln.split("|")
+                role = {
+                    "company": company,
+                    "location": location,
+                    "company_context": context if not any(e["company"] == company for e in profile["experience"]) else "",
+                    "role": _md_plain(head[0]),
+                    "dates": _tidy_dates(_md_plain(head[1])) if len(head) > 1 else "",
                     "bullets": [],
                 }
-                experience.append(cur_exp)
-            else:
-                cur_exp["role"] = role_txt
-                cur_exp["dates"] = parts[1] if len(parts) > 1 else ""
-        elif cur_exp is not None and (ln.startswith("- ") or ln.startswith("* ")):
-            b_txt = re.sub(r"\*\*([^*]+)\*\*", r"\1", ln[2:].strip())
-            if cur_exp["role"]:
-                cur_exp["bullets"].append(b_txt)
+                profile["experience"].append(role)
+                continue
+            if role is not None and (ln.startswith("- ") or ln.startswith("* ")):
+                text = _bullet_plain(ln)
+                if text:
+                    role["bullets"].append(text)
 
-    experience = [e for e in experience if e.get("role") and e.get("bullets")][:4]
-    for idx, e in enumerate(experience):
-        e["bullets"].sort(key=lambda b: (0 if any(w in job_blob for w in norm(b).split() if len(w) > 4) else 1))
-        e["bullets"] = e["bullets"][:4 if idx < 2 else 2]
+    for _name, edu_lines in _sections("EDUCATION", "CERTIF", "ADDITIONAL", "TRAINING", "COURSE"):
+        for ln in edu_lines:
+            if not (ln.startswith("- ") or ln.startswith("* ")):
+                continue
+            body = ln[2:].strip()
+            m = re.match(r"^\*\*([^*]+?):?\*\*:?\s*(.*)$", body)
+            label = _md_plain(m.group(1)).lower() if m else ""
+            if label.startswith("certification"):
+                profile["certifications"].extend(c.strip() for c in re.split(r"\s*[·;|]\s*", _md_plain(m.group(2))) if c.strip())
+                continue
+            if label.startswith("language"):
+                profile["languages"].extend(x.strip() for x in re.split(r"\s*[|,]\s*", _md_plain(m.group(2))) if x.strip())
+                continue
+            if label.startswith(("course", "training", "skill", "tool", "interest")):
+                profile["extras"].append(_md_plain(body))
+                continue
+            parts = re.split(r"\s+[—–-]{1,2}\s+", _md_plain(body), maxsplit=1)
+            institution, dates = _split_dates(parts[1]) if len(parts) > 1 else ("", "")
+            degree, degree_dates = _split_dates(parts[0])
+            profile["education"].append({"degree": degree, "institution": institution, "dates": _tidy_dates(dates or degree_dates)})
 
-    education = []
-    for sec_name in ("EDUCATION & CERTIFICATIONS", "EDUCATION"):
-        for ln in sections.get(sec_name, []):
+    for _name, lang_lines in _sections("LANGUAGE", "IDIOMA"):
+        for ln in lang_lines:
             if ln.startswith("- ") or ln.startswith("* "):
-                txt = re.sub(r"\*+", "", ln[2:].strip())
-                parts = [p.strip() for p in re.split(r"—|--", txt, maxsplit=1)]
-                education.append({
-                    "degree": parts[0],
-                    "institution": parts[1] if len(parts) > 1 else "",
-                    "dates": "",
-                })
+                for part in re.split(r"\s*\|\s*", ln[2:]):
+                    item = _md_plain(part).strip(" ,")
+                    if item and item.lower() != "languages:":
+                        profile["languages"].append(item)
+    profile["languages"] = list(dict.fromkeys(profile["languages"]))
+    return profile
 
-    languages = []
-    for sec_name in ("LANGUAGES", "ADDITIONAL EDUCATION & SKILLS"):
-        for ln in sections.get(sec_name, []):
-            if "language" in ln.lower() or sec_name == "LANGUAGES":
-                clean_l = re.sub(r"^[-*]\s*(?:\*\*Languages:?\*\*:?\s*)?", "", ln).strip()
-                clean_l = re.sub(r"\*+", "", clean_l)
-                for seg in re.split(r"[|,]", clean_l):
-                    if seg.strip():
-                        languages.append(seg.strip())
 
-    target_direction = infer_target_direction(job_item, sub_cfg, core_skills)
+def master_cv_ats_notes(profile):
+    """What a résumé parser (Workday, Greenhouse, Taleo, SmartRecruiters) would miss in this
+    master CV and only its owner can fix: a role without dates is dropped or merged into the
+    one above it; a missing email or phone leaves the profile unlinked; a missing standard
+    section leaves the matching field empty."""
+    notes = []
+    for role in profile.get("experience") or []:
+        if not role.get("dates"):
+            notes.append(f"'{role.get('role')}' at {role.get('company')} has no dates: add '| Month YYYY – Month YYYY' after the title.")
+    contact = profile.get("contact_line") or ""
+    if not re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", contact):
+        notes.append("no email address in the contact line.")
+    if not re.search(r"\+?\d[\d\s().-]{7,}\d", contact):
+        notes.append("no phone number in the contact line.")
+    for key, label in (("summary", "summary"), ("competencies", "skills"), ("experience", "experience"), ("education", "education")):
+        if not profile.get(key):
+            notes.append(f"no {label} section.")
+    return notes
+
+
+def _numbers_in(text):
+    """Numbers as a set of normalised strings ('45,000' and '45000' agree)."""
+    return {n.replace(",", "") for n in _CV_NUMBER_RE.findall(str(text or ""))}
+
+
+def bullet_is_grounded(bullet, source_text):
+    """True when every number in `bullet` also appears in `source_text`.
+
+    A rewritten bullet may shorten, merge or rephrase the role's master bullets, but a figure
+    that does not exist in them ($53M, 90%, 20+ people) is an invention and is refused."""
+    return _numbers_in(bullet) <= _numbers_in(source_text)
+
+
+def skill_is_in_master(skill, master_norm):
+    """True when every word of three or more letters in `skill` occurs in the master CV, so the
+    model may rephrase or combine real skills but cannot add a tool or method that is not there."""
+    words = [w for w in re.findall(r"[a-z0-9][a-z0-9+#./-]*", norm(skill)) if len(w) >= 3]
+    return bool(words) and all(w in master_norm for w in words)
+
+
+_LEVEL_WORDS = {
+    "senior", "junior", "lead", "head", "director", "manager", "vice", "president", "chief", "officer",
+    "staff", "principal", "associate", "intern", "global", "regional", "remote", "hybrid", "role", "team",
+    "with", "that", "this", "from", "your", "will", "have", "into", "across", "within", "their", "about",
+    "including", "experience", "years", "strong", "ability", "skills", "work", "working", "company", "mexico",
+}
+
+
+def _significant_words(text):
+    """Lower-case words of a text in order, punctuation stripped, level words and filler
+    replaced by None so that phrases are only built from meaningful neighbours."""
+    out = []
+    for raw in re.findall(r"[a-z0-9][a-z0-9+#./-]*", norm(str(text or ""))):
+        word = raw.strip(".,;:/+#-")
+        out.append(word if len(word) >= 4 and word not in _LEVEL_WORDS else None)
+    return out
+
+
+def _job_terms(job_item):
+    """The posting's vocabulary with a weight per entry: words of the title count three times,
+    the employer's industry twice, the team and the description once; a two-word phrase
+    ("process mining", "supply chain") counts two more than its source, so a phrase match
+    outranks a lone generic word. Level words and filler carry no weight, so 'Senior Director'
+    does not make every senior role look relevant."""
+    terms = {}
+    for weight, text in ((3, job_item.get("title")), (2, job_item.get("company_industry")),
+                         (1, f"{job_item.get('team') or ''}. {job_item.get('company_description') or ''} {job_item.get('description') or ''}")):
+        words = _significant_words(text)
+        for word in set(w for w in words if w):
+            terms[word] = max(terms.get(word, 0), weight)
+        for first, second in zip(words, words[1:]):
+            if first and second:
+                terms[f"{first} {second}"] = max(terms.get(f"{first} {second}", 0), weight + 2)
+    return terms
+
+
+def _relevance(text, terms):
+    """How much of the posting's vocabulary a text carries (each distinct word or phrase once)."""
+    words = _significant_words(text)
+    score = sum(terms.get(w, 0) for w in set(w for w in words if w))
+    score += sum(terms.get(f"{a} {b}", 0) for a, b in set(zip(words, words[1:])) if a and b)
+    return score
+
+
+def _by_relevance(items, terms):
+    """Stable sort: the items carrying most of the posting's vocabulary come first."""
+    return sorted(items, key=lambda t: -_relevance(t, terms))
+
+
+def _job_blob(job_item):
+    return norm(" ".join(str(job_item.get(k) or "") for k in (
+        "title", "company", "team", "company_industry", "company_description", "description",
+    )))
+
+
+def _shared_terms(terms, master_norm, limit=10):
+    """Posting words and phrases the master CV also contains, heaviest first: what to lead
+    with. A single word already inside a listed phrase is not repeated."""
+    shared = sorted((w for w in terms if len(w) >= 5 and w in master_norm), key=lambda w: (-terms[w], " " not in w, w))
+    kept = []
+    for term in shared:
+        if " " in term or not any(term in phrase.split() for phrase in kept if " " in phrase):
+            kept.append(term)
+    return kept[:limit]
+
+
+def _master_skills(profile):
+    seen = []
+    for group in profile.get("competencies") or []:
+        for sk in group.get("skills") or []:
+            if sk not in seen:
+                seen.append(sk)
+    return seen
+
+
+def _deterministic_headline(job_item, skills):
+    return f"{job_item.get('title') or 'Target Role'} | {' · '.join(skills[:2])}"
+
+
+def _sentences(text):
+    return [s for s in re.split(r"(?<=[.!?])\s+", str(text or "").strip()) if s]
+
+
+def _lead_summary(text, terms, limit=3):
+    """The master summary cut to `limit` sentences, opening with the sentence that speaks most to
+    the posting when that sentence clearly outweighs the first one (otherwise the author's own
+    order stands: the first sentence usually says who the candidate is)."""
+    sentences = _sentences(text)
+    if len(sentences) > 1:
+        scores = [_relevance(s, terms) for s in sentences]
+        best = max(range(len(sentences)), key=lambda i: (scores[i], -i))
+        if best and scores[best] >= max(3, 2 * scores[0]):
+            sentences = [sentences[best]] + sentences[:best] + sentences[best + 1:]
+    return " ".join(sentences[:limit])
+
+
+def _three_sentences(text):
+    return " ".join(_sentences(text)[:3])
+
+
+_BULLET_LABEL_RE = re.compile(r"^(?P<label>[^:]{3,70}?):\s+(?P<rest>\S.*)$")
+
+
+def split_bullet_label(text):
+    """'Project or outcome: what was done' -> ('Project or outcome', 'what was done'), the
+    shape the prompt asks for and the master bullets already have; else ('', text). The
+    label is kept short (at most nine words) so a sentence with a colon is not mistaken."""
+    m = _BULLET_LABEL_RE.match(str(text or "").strip())
+    if m and len(m.group("label").split()) <= 9 and not re.search(r"\d\s*$", m.group("label")):
+        return m.group("label").strip(), m.group("rest").strip()
+    return "", str(text or "").strip()
+
+
+def select_master_bullets(role, index, terms):
+    """The role's own bullets, most relevant to the posting first, trimmed to the template's
+    count for that position (used when no model wrote the bullets, or wrote unusable ones)."""
+    cap = CV_MAX_BULLETS_TOP if index < 2 else CV_MAX_BULLETS_OTHER
+    return _by_relevance(list(role.get("bullets") or []), terms)[:cap]
+
+
+def _repeats_kept(bullet, kept):
+    """True when `bullet` shares at least half of the words of a bullet already kept, which
+    is what a master bullet looks like next to the model's rewrite of it."""
+    words = {w for w in norm(bullet).split() if len(w) >= 4}
+    for other in kept:
+        other_words = {w for w in norm(other).split() if len(w) >= 4}
+        if words and other_words and len(words & other_words) / min(len(words), len(other_words)) >= 0.5:
+            return True
+    return False
+
+
+def build_cv_tailoring_prompt(profile, job_item, sub_cfg, jd_text):
+    """The user prompt: the posting, then the master CV as numbered facts the model may
+    rewrite. Education, languages and contact details are not sent: the template takes them
+    from the master CV unchanged, so the model has no reason to see them."""
+    co_name = job_item.get("company", "")
+    lines = [
+        "TARGET JOB POSTING",
+        f"Title: {job_item.get('title', '')}",
+        f"Hiring employer: {co_name}  (never confuse '{co_name}' with its recruiting portal)",
+    ]
+    if job_item.get("company_industry"):
+        lines.append(f"Employer industry: {job_item['company_industry']}")
+    if job_item.get("company_description"):
+        lines.append(f"Employer profile: {job_item['company_description']}")
+    if job_item.get("location") or job_item.get("team"):
+        lines.append(f"Location: {job_item.get('location', '')} | Team: {job_item.get('team', '')}")
+    lines += ["Job description:", str(jd_text or "")[:CV_MAX_JD_CHARS], ""]
+    goal = (sub_cfg.get("career_goal") or "").strip()
+    if goal:
+        lines += [f"CANDIDATE CAREER GOAL (align direction, summary and skills to it truthfully): {goal}", ""]
+    pre = job_item.get("match_assessment") or {}
+    if pre.get("match_rationale"):
+        lines.append(f"VALIDATED MATCH RATIONALE (reinforce it): {pre['match_rationale']}")
+        if pre.get("industry_synergy"):
+            lines.append(f"Industry synergy: {pre['industry_synergy']}")
+        lines.append("")
+    master_norm = norm(" ".join([profile.get("summary", ""), " ".join(_master_skills(profile))] +
+                                [b for role in profile.get("experience") or [] for b in [role.get("role", "")] + list(role.get("bullets") or [])]))
+    shared = _shared_terms(_job_terms(job_item), master_norm)
+    if shared:
+        lines += ["POSTING WORDS THE MASTER CV ALREADY CONTAINS (lead with these wherever they are true; heaviest first): "
+                  + ", ".join(shared), ""]
+    lines += ["CANDIDATE MASTER CV (the only source of facts; roles and bullets are numbered)",
+              f"Summary: {profile.get('summary', '')}"]
+    for group in profile.get("competencies") or []:
+        label = f"{group['group']}: " if group.get("group") else ""
+        lines.append(f"Skills - {label}{', '.join(group['skills'])}")
+    for idx, role in enumerate(profile.get("experience") or [], start=1):
+        where = ", ".join(x for x in (role.get("location"), role.get("dates")) if x)
+        lines.append(f"Role {idx}: {role.get('role')} at {role.get('company')}" + (f" ({where})" if where else ""))
+        if role.get("company_context"):
+            lines.append(f"  Employer profile: {role['company_context'][:200]}")
+        for b_idx, bullet in enumerate(role.get("bullets") or [], start=1):
+            lines.append(f"  {idx}.{b_idx} {bullet}")
+    if profile.get("earlier"):
+        lines.append("Earlier roles (shown as one line each, not rewritten): " + " | ".join(profile["earlier"][:5]))
+    return "\n".join(lines)
+
+
+def assemble_tailored_cv(profile, slots, job_item, sub_cfg):
+    """Fill the template's slots from the model's answer, checking each against the master CV.
+
+    Everything the model did not or may not write comes from `profile`. Returns the `cv` dict
+    the renderers take, plus the list of slot values that were refused (for the run log)."""
+    slots = slots if isinstance(slots, dict) else {}
+    job_terms = _job_terms(job_item)
+    master_norm = norm(" ".join([
+        profile.get("summary", ""),
+        " ".join(_master_skills(profile)),
+        " ".join(b for role in profile.get("experience") or [] for b in [role.get("role", "")] + list(role.get("bullets") or [])),
+        " ".join(profile.get("earlier") or []),
+        " ".join(f"{e.get('degree', '')} {e.get('institution', '')}" for e in profile.get("education") or []),
+        " ".join(profile.get("certifications") or []),
+        " ".join(profile.get("extras") or []),
+    ]))
+    refused = []
+
+    def _as_list(value):
+        return value if isinstance(value, list) else []
+
+    master_skills = _by_relevance(_master_skills(profile), job_terms)
+    skills = []
+    for sk in _as_list(slots.get("skills")):
+        clean = sanitize_ats_text(str(sk))[:60].strip(" .,;")
+        if clean and skill_is_in_master(clean, master_norm) and clean.lower() not in {s.lower() for s in skills}:
+            skills.append(clean)
+        elif clean:
+            refused.append(f"skill not in master CV: {clean}")
+    for sk in master_skills:
+        if len(skills) >= 6:
+            break
+        if sk.lower() not in {s.lower() for s in skills}:
+            skills.append(sk)
+    skills = skills[:CV_MAX_SKILLS] or ["Leadership", "Operations", "Strategy"]
+
+    wanted = {}
+    for entry in _as_list(slots.get("roles")):
+        if isinstance(entry, dict):
+            try:
+                wanted[int(entry.get("role"))] = [str(b) for b in _as_list(entry.get("bullets")) if str(b).strip()]
+            except (TypeError, ValueError):
+                continue
+    experience = []
+    roles = list(profile.get("experience") or [])
+    for idx, role in enumerate(roles):
+        number = idx + 1
+        source = " ".join([role.get("role", ""), role.get("company_context", "")] + list(role.get("bullets") or []))
+        bullets = []
+        if idx < CV_MAX_ROLES:
+            cap = CV_MAX_BULLETS_TOP if idx < 2 else CV_MAX_BULLETS_OTHER
+            for raw in wanted.get(number, []):
+                clean = sanitize_ats_text(raw)[:CV_MAX_BULLET_CHARS].rstrip(" ,;")
+                if not clean:
+                    continue
+                if bullet_is_grounded(clean, source):
+                    bullets.append(clean)
+                else:
+                    refused.append(f"bullet with a number not in role {number}: {clean[:80]}")
+            if not bullets and (number not in wanted or idx < 2):
+                bullets = select_master_bullets(role, idx, job_terms)
+            elif idx < 2 and len(bullets) < 2:
+                for extra in select_master_bullets(role, idx, job_terms):
+                    if len(bullets) >= 2:
+                        break
+                    if not _repeats_kept(extra, bullets):
+                        bullets.append(extra)
+            bullets = bullets[:cap]
+        # Beyond CV_MAX_ROLES a role keeps title, employer, dates and location (what a parser
+        # needs to count it) and no bullets.
+        experience.append({
+            "company": role.get("company", ""),
+            "company_context": role.get("company_context", "") if idx < CV_MAX_ROLES else "",
+            "role": role.get("role", ""),
+            "location": role.get("location", ""),
+            "dates": role.get("dates", ""),
+            "bullets": bullets,
+        })
+
+    education, certifications = [], []
+    for entry in profile.get("education") or []:
+        if _CV_CERT_RE.search(entry.get("degree") or ""):
+            certifications.append(_certification_line(entry))
+        else:
+            education.append(entry)
+    certifications += list(profile.get("certifications") or [])
+
+    direction = sanitize_ats_text(str(slots.get("direction") or ""))[:160].strip(" .")
+    direction = re.sub(r"^target role direction:\s*", "", direction, flags=re.I)
+    target_direction = (
+        f"Target Role Direction: {direction}" if direction
+        else infer_target_direction(job_item, sub_cfg, skills)
+    )
+    summary = sanitize_ats_text(str(slots.get("summary") or ""))[:1200].strip() or _lead_summary(profile.get("summary", ""), job_terms)
+    headline = sanitize_ats_text(str(slots.get("headline") or ""))[:160].strip() or _deterministic_headline(job_item, skills)
+    cv = sanitize_cv_data_for_ats({
+        "full_name": profile.get("full_name") or sub_cfg.get("name") or "Candidate",
+        "target_direction": target_direction,
+        "target_headline": headline,
+        "contact_line": profile.get("contact_line") or sub_cfg.get("recipient_email", ""),
+        "summary": summary,
+        "core_skills": skills,
+        "experience": experience,
+        "earlier": list(profile.get("earlier") or [])[:6],
+        "education": education[:4],
+        "certifications": certifications[:8],
+        "languages": list(profile.get("languages") or [])[:5],
+        "extras": list(profile.get("extras") or [])[:2],
+        "language": str(slots.get("language") or "English")[:24],
+    })
+    return cv, refused
+
+
+def tailor_cv_deterministic(job_item, master_cv_text, sub_cfg):
+    """Fill the template from the master CV alone (Gemini unavailable, rate-limited or
+    unconfigured): the summary's first three sentences, the skills and bullets most relevant
+    to the posting, and a plain headline. Reports only a score the match gate produced."""
+    enrich_company_metadata([job_item])
+    profile = parse_master_cv(master_cv_text, sub_cfg.get("name", "Candidate"), sub_cfg.get("recipient_email", ""))
+    cv, _ = assemble_tailored_cv(profile, {}, job_item, sub_cfg)
+    job_blob = _job_blob(job_item)
+    matched_kw = [s for s in cv["core_skills"] if any(w in job_blob for w in norm(s).split() if len(w) > 3)][:6]
     pre_match = job_item.get("match_assessment") or {}
-    # Report only a score and rationale that the match gate produced; this builder invents neither.
     gate_score = pre_match.get("match_score")
     score = int(gate_score) if isinstance(gate_score, (int, float)) and not isinstance(gate_score, bool) else None
     is_up, up_reason = is_career_upgrade_heuristic(job_item, sub_cfg)
     if "is_career_upgrade" in pre_match:
         is_up = bool(pre_match["is_career_upgrade"])
         up_reason = pre_match.get("upgrade_reason") or up_reason
-    cv_payload = sanitize_cv_data_for_ats({
-        "full_name": full_name,
-        "target_direction": target_direction,
-        "target_headline": f"{job_title} | {' · '.join(core_skills[:3])}",
-        "contact_line": contact_line,
-        "summary": summary,
-        "core_skills": core_skills,
-        "experience": experience,
-        "education": education[:3],
-        "languages": languages[:4],
-    })
     return {
         "tailor_source": "deterministic",
         "tailor_model": "deterministic-fallback",
@@ -2321,13 +2775,19 @@ def tailor_cv_deterministic(job_item, master_cv_text, sub_cfg):
         "upgrade_reason": up_reason,
         "lucy_why_it_fits": pre_match.get("match_rationale") or "",
         "matched_keywords": pre_match.get("matched_keywords") or matched_kw,
-        "gaps_to_address": [f"Emphasize measurable impact relevant to {company}'s {job_title} scope."],
-        "cv": cv_payload,
+        "gaps_to_address": [f"Emphasize measurable impact relevant to {job_item.get('company', 'the employer')}'s {job_item.get('title', 'role')} scope."],
+        "cv": cv,
     }
 
 
+def cv_slots_valid(parsed):
+    """What a usable tailoring answer must contain: a summary or a list of roles."""
+    return isinstance(parsed, dict) and (bool(parsed.get("summary")) or isinstance(parsed.get("roles"), list))
+
+
 def tailor_cv_with_llm(job_item, master_cv_text, sub_cfg):
-    """Analyze job vs. master CV using Gemini and return structured match + ATS-ready CV."""
+    """Analyse the posting against the master CV with Gemini and return the match plus the
+    tailored CV. The model fills the slots; the template and the master CV do the rest."""
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key or not master_cv_text:
         return None
@@ -2335,100 +2795,85 @@ def tailor_cv_with_llm(job_item, master_cv_text, sub_cfg):
     enrich_company_metadata([job_item])
     co_name = job_item.get("company", "")
     job_title = job_item.get("title", "")
-    co_ind = (job_item.get("company_industry") or "").strip()
-    co_desc = (job_item.get("company_description") or "").strip()
-
     jd_text = enrich_job_description(job_item)
     if not jd_text:
         jd_text = (
             f"Role Title: {job_title}\n"
             f"Company: {co_name}\n"
-            f"Company Industry: {co_ind or 'Enterprise'}\n"
-            f"Company Profile: {co_desc or co_name}\n"
+            f"Company Industry: {(job_item.get('company_industry') or '').strip() or 'Enterprise'}\n"
+            f"Company Profile: {(job_item.get('company_description') or '').strip() or co_name}\n"
             f"Department/Team: {job_item.get('team', 'General')}\n"
             f"Location: {job_item.get('location', '')}\n"
-            "(Full description text not exposed in feed; tailor CV to role title, company industry/profile, and level.)"
+            "(Full description text not exposed in feed; tailor to the role title, employer industry/profile and level.)"
         )
-
-    career_goal = (sub_cfg.get("career_goal") or "").strip()
-    goal_section = (
-        f"CANDIDATE CAREER GOAL & DIRECTION (align `target_direction`, `summary`, `core_skills`, `company_context`, and bullet emphasis truthfully toward this trajectory):\n{career_goal}\n\n---\n"
-        if career_goal
-        else ""
-    )
-    pre_match = job_item.get("match_assessment") or {}
-    pre_match_section = ""
-    if pre_match.get("match_rationale"):
-        pre_match_section = (
-            f"VALIDATED MATCH RATIONALE (reinforce this fit in `lucy_why_it_fits` and CV framing):\n"
-            f"{pre_match['match_rationale']}\n"
-            + (f"Industry Synergy: {pre_match['industry_synergy']}\n" if pre_match.get("industry_synergy") else "")
-            + "\n---\n"
-        )
-
-    co_profile_lines = ""
-    if co_ind:
-        co_profile_lines += f"Company Industry: {co_ind}\n"
-    if co_desc:
-        co_profile_lines += f"Company Profile & Business Context: {co_desc}\n"
-
-    prompt = (
-        f"TARGET JOB POSTING:\n"
-        f"Title: {job_title}\n"
-        f"Hiring Employer (Company Name): {co_name}\n"
-        f"{co_profile_lines}"
-        f"(IMPORTANT: The hiring employer is '{co_name}'. Never confuse '{co_name}' with its recruiting portal/ATS system such as Workday, Greenhouse, Lever, SmartRecruiters, Oracle HCM, or Eightfold.)\n"
-        f"Location: {job_item.get('location', '')}\n"
-        f"Team: {job_item.get('team', '')}\n"
-        f"Job Description:\n{jd_text}\n\n"
-        f"---\n"
-        f"{goal_section}"
-        f"{pre_match_section}"
-        f"CANDIDATE MASTER CV (WITH ENHANCED COMPANY PROFILES):\n{master_cv_text}"
-    )
+    profile = parse_master_cv(master_cv_text, sub_cfg.get("name", "Candidate"), sub_cfg.get("recipient_email", ""))
+    prompt = build_cv_tailoring_prompt(profile, job_item, sub_cfg, jd_text)
     model = (os.environ.get("GEMINI_MODEL") or "").strip() or sub_cfg.get("llm_model", DEFAULT_LLM_MODEL)
-    cv_company_profiles = extract_cv_company_profiles(master_cv_text)
+    pre_match = job_item.get("match_assessment") or {}
     try:
-        raw_res = call_gemini_json(prompt, model=model, api_key=api_key)
-        if raw_res and isinstance(raw_res.get("cv"), dict):
-            res = copy.deepcopy(raw_res)
-            used_model = res.pop("_llm_model", None) or _normalize_gemini_model(model) or DEFAULT_LLM_MODEL
-            res["tailor_source"] = "gemini"
-            res["tailor_model"] = used_model
-            if res.get("lucy_why_it_fits"):
-                res["lucy_why_it_fits"] = _fix_ats_employer_confusion(res["lucy_why_it_fits"], co_name, job_title)
-            elif pre_match.get("match_rationale"):
-                res["lucy_why_it_fits"] = pre_match["match_rationale"]
-            if res.get("upgrade_reason"):
-                res["upgrade_reason"] = _fix_ats_employer_confusion(res["upgrade_reason"], co_name, job_title)
-            if res["cv"].get("summary"):
-                res["cv"]["summary"] = _fix_ats_employer_confusion(res["cv"]["summary"], co_name, job_title)
-            seen_exp_cos = set()
-            for exp_item in res["cv"].get("experience") or []:
-                if not isinstance(exp_item, dict):
-                    continue
-                c_key = norm(exp_item.get("company") or "").strip()
-                if exp_item.get("company_context"):
-                    exp_item["company_context"] = _fix_ats_employer_confusion(
-                        exp_item["company_context"], co_name, job_title
-                    )
-                elif c_key and c_key not in seen_exp_cos and c_key in cv_company_profiles:
-                    exp_item["company_context"] = cv_company_profiles[c_key]
-                if c_key:
-                    seen_exp_cos.add(c_key)
-            cv_obj = sanitize_cv_data_for_ats(res["cv"])
-            if not cv_obj.get("target_direction"):
-                cv_obj["target_direction"] = infer_target_direction(
-                    job_item, sub_cfg, cv_obj.get("core_skills") or []
+        raw = call_gemini_json(prompt, model=model, api_key=api_key)
+        if cv_slots_valid(raw):
+            slots = copy.deepcopy(raw)
+            used_model = slots.pop("_llm_model", None) or _normalize_gemini_model(model) or DEFAULT_LLM_MODEL
+            cv, refused = assemble_tailored_cv(profile, slots, job_item, sub_cfg)
+            if refused:
+                gha_annotate(
+                    "notice",
+                    f"CV for {job_title} at {co_name}: {len(refused)} model value(s) replaced by the master CV's own text "
+                    f"({'; '.join(refused[:3])}).",
                 )
-            res["cv"] = cv_obj
-            return res
+            score = slots.get("match_score")
+            return {
+                "tailor_source": "gemini",
+                "tailor_model": used_model,
+                "match_score": int(score) if isinstance(score, (int, float)) and not isinstance(score, bool) else None,
+                "is_career_upgrade": bool(slots.get("is_career_upgrade", False)),
+                "upgrade_reason": _fix_ats_employer_confusion(str(slots.get("upgrade_reason") or "").strip(), co_name, job_title),
+                "lucy_why_it_fits": _fix_ats_employer_confusion(
+                    str(slots.get("lucy_why_it_fits") or pre_match.get("match_rationale") or "").strip(), co_name, job_title
+                ),
+                "matched_keywords": [sanitize_ats_text(str(k)) for k in (slots.get("matched_keywords") or [])][:8],
+                "gaps_to_address": [sanitize_ats_text(str(g)) for g in (slots.get("gaps_to_address") or [])][:3],
+                "slots_refused": refused,
+                "cv": cv,
+            }
     except Exception as e:
         gha_annotate(
             "warning",
-            f"Gemini API fallback triggered for '{job_item.get('title')}' ({type(e).__name__}: {e}) — using deterministic CV tailor.",
+            f"Gemini API fallback triggered for '{job_title}' ({type(e).__name__}: {e}) — using deterministic CV tailor.",
         )
     return tailor_cv_deterministic(job_item, master_cv_text, sub_cfg)
+
+
+# The CV template. Every tailored CV is laid out from these values, so the look of all CVs
+# changes in one place. Sizes are Word half-points (20 = 10pt); spacing is in twips
+# (20 twips = 1pt); colours are hex without '#'.
+#
+# The layout follows what résumé parsers (Workday, Greenhouse, Taleo/Oracle, SmartRecruiters,
+# iCIMS, Textkernel/Sovren-based systems) read with the highest fidelity:
+#   - one column of ordinary paragraphs; no tables, text boxes, columns, images, headers or footers;
+#   - the name as the first line, the contact line right under it;
+#   - the standard section names below, in capitals;
+#   - every position as "Title  dates" then "Employer · Location", so title, employer and dates
+#     sit together and the employer is repeated for each role (never "stacked" under one header);
+#   - degrees and certificates in separate sections; skills as one delimited line;
+#   - dates in one shape ("January 2026 – Present"); plain text bullets; Calibri.
+CV_TEMPLATE = {
+    "font": "Calibri",
+    "page": {"width": 12240, "height": 15840, "top": 864, "bottom": 864, "left": 936, "right": 936},   # US Letter, 0.6in / 0.65in
+    "colors": {"ink": "18181B", "body": "27272A", "muted": "52525B", "faint": "71717A", "accent": "0F766E", "rule": "D4D4D8", "rule_strong": "18181B"},
+    "sizes": {"name": 44, "direction": 21, "headline": 20, "contact": 18, "section": 17, "body": 20, "small": 19, "fine": 17},
+    "labels": {
+        "direction": "Target Role Direction",
+        "summary": "Professional Summary",
+        "skills": "Skills",
+        "experience": "Professional Experience",
+        "education": "Education",
+        "certifications": "Certifications",
+        "languages": "Languages",
+    },
+    "skills_separator": " | ",
+}
 
 
 def _xml_esc(s):
@@ -2437,202 +2882,220 @@ def _xml_esc(s):
     return html.escape(clean, quote=True)
 
 
+def _cv_positions(experience, earlier):
+    """The Experience section as parsers want it: one entry per role with title, employer,
+    location and dates, the employer profile only under the first role at that employer, and
+    the master CV's one-line earlier roles turned into positions of the same shape. A line
+    that cannot be read as a position is kept as a note."""
+    positions, previous = [], None
+    for exp in experience:
+        company = exp.get("company") or ""
+        bullets = [b for b in (exp.get("bullets") or []) if b]
+        positions.append({
+            "role": exp.get("role") or "", "company": company, "location": exp.get("location") or "",
+            "dates": exp.get("dates") or "", "bullets": bullets,
+            "context": (exp.get("company_context") or "") if (company != previous and bullets) else "",
+        })
+        previous = company
+    for line in earlier:
+        parsed = parse_earlier_line(line)
+        if parsed:
+            positions.append({"role": parsed["role"], "company": parsed["company"], "location": parsed["location"],
+                              "dates": parsed["dates"], "bullets": parsed["bullets"], "context": ""})
+        else:
+            positions.append({"note": line})
+    return positions
+
+
+def _cv_view(cv_data, job_item=None):
+    """The sanitized fields every renderer lays out, in one place."""
+    cv = sanitize_cv_data_for_ats(cv_data or {})
+    experience = [e for e in (cv.get("experience") or []) if e.get("role") or e.get("company")]
+    earlier = [s for s in (cv.get("earlier") or []) if s]
+    return {
+        "name": cv.get("full_name") or "Candidate",
+        "direction": cv.get("target_direction") or infer_target_direction(job_item or {}, None, cv.get("core_skills") or []),
+        "headline": cv.get("target_headline") or "",
+        "contact": cv.get("contact_line") or "",
+        "summary": cv.get("summary") or "",
+        "skills": [s for s in (cv.get("core_skills") or []) if s],
+        "experience": experience,
+        "positions": _cv_positions(experience, earlier),
+        "earlier": earlier,
+        "education": cv.get("education") or [],
+        "certifications": [s for s in (cv.get("certifications") or []) if s],
+        "languages": [s for s in (cv.get("languages") or []) if s],
+        "extras": [s for s in (cv.get("extras") or []) if s],
+        "language": str(cv.get("language") or "English"),
+    }
+
+
 def render_minimalist_cv_docx(cv_data, job_item=None):
-    """Generate a single-column, ATS-optimized Microsoft Word (.docx) resume using pure
-    Python standard library (`zipfile` + OpenXML).
+    """Lay the tailored CV out as a Microsoft Word (.docx) file from `CV_TEMPLATE`, with the
+    standard library only (`zipfile` + OpenXML).
 
-    Why .docx:
-    1. Previews natively inside Gmail's built-in document viewer (and opens in 1 click in
-       Google Docs or Microsoft Word) instead of displaying raw HTML source code.
-    2. Universally parsed with 100% text fidelity by every ATS (Workday, Greenhouse, Lever,
-       SmartRecruiters, Taleo, iCIMS) because each section heading and bullet is a standard
-       semantic `<w:p>` paragraph in top-to-bottom linear reading order."""
-    cv_data = sanitize_cv_data_for_ats(cv_data or {})
-    full_name = cv_data.get("full_name") or "Candidate"
-    target_direction = cv_data.get("target_direction") or infer_target_direction(
-        job_item or {}, None, cv_data.get("core_skills") or []
-    )
-    headline = cv_data.get("target_headline") or ""
-    contact = cv_data.get("contact_line") or ""
-    summary = cv_data.get("summary") or ""
-    skills = [s for s in (cv_data.get("core_skills") or []) if s]
-    experiences = cv_data.get("experience") or []
-    educations = cv_data.get("education") or []
-    languages = [s for s in (cv_data.get("languages") or []) if s]
+    The layout is a single column of ordinary paragraphs in reading order, which is what
+    applicant tracking systems parse with full fidelity: no tables, text boxes, columns or
+    images. Dates sit on the right through a tab stop, bullets use a hanging indent, and the
+    document declares its language so Word's spell-check matches the CV's language."""
+    v = _cv_view(cv_data, job_item)
+    t = CV_TEMPLATE
+    c, sz, font, lab = t["colors"], t["sizes"], t["font"], t["labels"]
+    page = t["page"]
+    right_edge = page["width"] - page["left"] - page["right"]
+    lang = "es-MX" if v["language"].lower().startswith(("spanish", "español", "espanol")) else "en-US"
 
-    def run_xml(text, sz=20, bold=False, italic=False, color="18181B"):
-        rpr = [
-            '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>',
-            f'<w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/>',
-            f'<w:color w:val="{color}"/>',
-        ]
+    def run(text, size=None, bold=False, italic=False, color=None, spacing=0, tab_before=False):
+        rpr = [f'<w:rFonts w:ascii="{font}" w:hAnsi="{font}" w:cs="{font}"/>']
         if bold:
-            rpr.append("<w:b/>")
+            rpr.append("<w:b/><w:bCs/>")
         if italic:
-            rpr.append("<w:i/>")
-        return f'<w:r><w:rPr>{"".join(rpr)}</w:rPr><w:t xml:space="preserve">{_xml_esc(text)}</w:t></w:r>'
+            rpr.append("<w:i/><w:iCs/>")
+        rpr.append(f'<w:color w:val="{color or c["ink"]}"/>')
+        if spacing:
+            rpr.append(f'<w:spacing w:val="{spacing}"/>')
+        rpr.append(f'<w:sz w:val="{size or sz["body"]}"/><w:szCs w:val="{size or sz["body"]}"/>')
+        tab = "<w:tab/>" if tab_before else ""
+        return f'<w:r><w:rPr>{"".join(rpr)}</w:rPr>{tab}<w:t xml:space="preserve">{_xml_esc(text)}</w:t></w:r>'
 
-    def p_xml(runs, style=None, before=0, after=60, line=250, keep_next=False, bottom_border=None, indent_left=0, hanging=0):
+    def para(runs, style=None, before=0, after=60, line=252, keep_next=False, border=None):
+        # Children in the order the OpenXML schema fixes for w:pPr (Word checks it):
+        # pStyle, keepNext, pBdr, spacing. Tab stops and indents live in the paragraph styles
+        # (styles.xml), never here: some text extractors turn a tab-stop definition inside the
+        # paragraph into a stray tab character in front of the text.
         ppr = []
         if style:
             ppr.append(f'<w:pStyle w:val="{style}"/>')
         if keep_next:
             ppr.append("<w:keepNext/>")
-        if bottom_border:
-            color, sz = bottom_border
-            ppr.append(
-                f'<w:pBdr><w:bottom w:val="single" w:sz="{sz}" w:space="4" w:color="{color}"/></w:pBdr>'
-            )
-        if indent_left or hanging:
-            ppr.append(f'<w:ind w:left="{indent_left}" w:hanging="{hanging}"/>')
+        if border:
+            color, width = border
+            ppr.append(f'<w:pBdr><w:bottom w:val="single" w:sz="{width}" w:space="4" w:color="{color}"/></w:pBdr>')
         ppr.append(f'<w:spacing w:before="{before}" w:after="{after}" w:line="{line}" w:lineRule="auto"/>')
         return f'<w:p><w:pPr>{"".join(ppr)}</w:pPr>{"".join(runs)}</w:p>'
 
-    def section_header_xml(title_text):
-        return p_xml(
-            [run_xml(title_text.upper(), sz=19, bold=True, color="0F766E")],
-            style="Heading2",
-            before=140,
-            after=65,
-            line=240,
-            keep_next=True,
-            bottom_border=("D4D4D8", 4),
+    def section(title):
+        return para(
+            [run(title.upper(), size=sz["section"], bold=True, color=c["accent"], spacing=24)],
+            style="Heading2", before=180, after=70, line=240, keep_next=True, border=(c["rule"], 4),
         )
 
-    paragraphs = []
-    # 1. Candidate Full Name (Heading 1)
-    paragraphs.append(
-        p_xml([run_xml(full_name, sz=38, bold=True, color="09090B")], style="Heading1", before=0, after=30, line=240, keep_next=True)
-    )
-    # 2. General Role Direction Headlight (informs ATS & recruiter of overall role trajectory)
-    if target_direction:
-        paragraphs.append(
-            p_xml([run_xml(target_direction, sz=21, bold=True, color="0F766E")], before=0, after=25, line=240, keep_next=True)
-        )
-    # 3. Role-Tailored Value Proposition Subheadline
-    if headline:
-        paragraphs.append(
-            p_xml([run_xml(headline, sz=20, bold=True, color="27272A")], before=0, after=35, line=240, keep_next=True)
-        )
-    # 4. Contact Information with crisp executive divider
-    if contact:
-        paragraphs.append(
-            p_xml([run_xml(contact, sz=18, color="52525B")], before=0, after=110, line=240, bottom_border=("18181B", 12))
-        )
+    def bullet(text):
+        # "• " + tab: the space keeps the bullet apart from the text even for a reader that drops tabs.
+        # A leading "Project or outcome:" label is bold: the first words carry the relevance.
+        label, rest = split_bullet_label(text)
+        runs = [run("• ", size=sz["small"], bold=True, color=c["accent"])]
+        if label:
+            runs.append(run(f"{label}: ", size=sz["small"], bold=True, color=c["ink"], tab_before=True))
+            runs.append(run(rest, size=sz["small"], color=c["body"]))
+        else:
+            runs.append(run(text, size=sz["small"], color=c["body"], tab_before=True))
+        return para(runs, style="CVBullet", after=40, line=259)
 
-    # 5. Executive Summary
-    if summary:
-        paragraphs.append(section_header_xml("EXECUTIVE SUMMARY"))
-        paragraphs.append(p_xml([run_xml(summary, sz=20, color="18181B")], before=0, after=80, line=255))
+    # Header: the name first, the contact line right under it (where parsers look for it),
+    # then the direction and the headline. The rule closes the header block.
+    header = [([run(v["name"], size=sz["name"], bold=True, color=c["ink"], spacing=-6)], {"style": "Heading1", "after": 30})]
+    if v["contact"]:
+        header.append(([run(v["contact"], size=sz["contact"], color=c["muted"])], {"after": 50}))
+    if v["direction"]:
+        header.append(([run(v["direction"], size=sz["direction"], bold=True, color=c["accent"])], {"after": 20}))
+    if v["headline"]:
+        header.append(([run(v["headline"], size=sz["headline"], color=c["body"])], {"after": 20}))
+    body = []
+    for idx, (runs, opts) in enumerate(header):
+        last = idx == len(header) - 1
+        body.append(para(runs, line=240, keep_next=not last, border=(c["rule_strong"], 12) if last else None,
+                         after=120 if last else opts["after"], style=opts.get("style")))
 
-    # 6. Core Competencies & ATS Keywords
-    if skills:
-        paragraphs.append(section_header_xml("CORE COMPETENCIES & KEY SKILLS"))
-        skill_runs = []
-        for idx, sk in enumerate(skills):
-            if idx > 0:
-                skill_runs.append(run_xml("   •   ", sz=18, bold=True, color="0F766E"))
-            skill_runs.append(run_xml(sk, sz=19, bold=True, color="18181B"))
-        paragraphs.append(p_xml(skill_runs, before=0, after=90, line=250))
+    if v["summary"]:
+        body.append(section(lab["summary"]))
+        body.append(para([run(v["summary"], size=sz["body"], color=c["body"])], after=60, line=264))
 
-    # 7. Professional Experience (Reverse-Chronological, Employer Context + CAR/XYZ Impact Bullets)
-    if experiences:
-        paragraphs.append(section_header_xml("PROFESSIONAL EXPERIENCE"))
-        for exp in experiences:
-            role_str = exp.get("role") or ""
-            comp_str = exp.get("company") or ""
-            comp_ctx = exp.get("company_context") or ""
-            loc_str = exp.get("location") or ""
-            dates_str = exp.get("dates") or ""
-            head_runs = [run_xml(role_str, sz=21, bold=True, color="09090B")]
-            if comp_str:
-                head_runs.append(run_xml("  —  ", sz=20, color="52525B"))
-                head_runs.append(run_xml(comp_str, sz=21, bold=True, color="0F766E"))
-            if loc_str:
-                head_runs.append(run_xml(f"  ·  {loc_str}", sz=19, color="52525B"))
-            if dates_str:
-                head_runs.append(run_xml(f"    |    {dates_str}", sz=19, italic=True, color="52525B"))
-            paragraphs.append(
-                p_xml(head_runs, before=85, after=15 if comp_ctx else 30, line=240, keep_next=True)
-            )
-            if comp_ctx:
-                paragraphs.append(
-                    p_xml([run_xml(comp_ctx, sz=17, italic=True, color="52525B")], before=0, after=30, line=235, keep_next=True)
-                )
+    if v["skills"]:
+        body.append(section(lab["skills"]))
+        runs = []
+        for idx, skill in enumerate(v["skills"]):
+            if idx:
+                runs.append(run(t["skills_separator"], size=sz["small"], color=c["faint"]))
+            runs.append(run(skill, size=sz["small"], color=c["body"]))
+        body.append(para(runs, after=60, line=276))
 
-            for b in exp.get("bullets") or []:
-                if not b:
-                    continue
-                paragraphs.append(
-                    p_xml(
-                        [run_xml("•  ", sz=19, bold=True, color="0F766E"), run_xml(b, sz=19, color="18181B")],
-                        before=0,
-                        after=40,
-                        line=245,
-                        indent_left=260,
-                        hanging=160,
-                    )
-                )
+    if v["positions"]:
+        body.append(section(lab["experience"]))
+        for pos in v["positions"]:
+            if pos.get("note"):
+                body.append(para([run(pos["note"], size=sz["contact"], color=c["body"])], before=60, after=40, line=250))
+                continue
+            title_runs = [run(pos["role"] + " ", size=sz["body"], bold=True, color=c["accent"])]
+            if pos["dates"]:
+                title_runs.append(run(pos["dates"], size=sz["contact"], color=c["faint"], tab_before=True))
+            body.append(para(title_runs, style="DatedRow", before=130, after=10, line=240, keep_next=True))
+            where = pos["company"] + (f"  ·  {pos['location']}" if pos["location"] else "")
+            body.append(para([run(where, size=sz["small"], bold=True, color=c["ink"])], after=20 if pos["context"] else 40, line=240, keep_next=bool(pos["bullets"] or pos["context"])))
+            if pos["context"]:
+                body.append(para([run(pos["context"], size=sz["fine"], italic=True, color=c["muted"])], after=50, line=235, keep_next=bool(pos["bullets"])))
+            for b in pos["bullets"]:
+                body.append(bullet(b))
 
-    # 8. Education, Certifications & Languages
-    if educations or languages:
-        paragraphs.append(section_header_xml("EDUCATION, CERTIFICATIONS & LANGUAGES"))
-        for edu in educations:
-            deg = edu.get("degree") or ""
-            inst = edu.get("institution") or ""
-            dts = edu.get("dates") or ""
-            edu_runs = [run_xml(deg, sz=19, bold=True, color="09090B")]
-            if inst:
-                edu_runs.append(run_xml(f"  —  {inst}", sz=19, color="27272A"))
-            if dts:
-                edu_runs.append(run_xml(f" ({dts})", sz=18, color="52525B"))
-            paragraphs.append(p_xml(edu_runs, before=0, after=35, line=240))
-        if languages:
-            paragraphs.append(
-                p_xml(
-                    [run_xml("Languages: ", sz=19, bold=True, color="09090B"), run_xml(" · ".join(languages), sz=19, color="27272A")],
-                    before=20,
-                    after=40,
-                    line=240,
-                )
-            )
+    if v["education"]:
+        body.append(section(lab["education"]))
+        for edu in v["education"]:
+            runs = [run((edu.get("degree") or "") + " ", size=sz["small"], bold=True, color=c["ink"])]
+            if edu.get("institution"):
+                runs.append(run(f"—  {edu['institution']} ", size=sz["small"], color=c["body"]))
+            if edu.get("dates"):
+                runs.append(run(edu["dates"], size=sz["contact"], color=c["faint"], tab_before=True))
+            body.append(para(runs, style="DatedRow", after=40, line=245))
+
+    if v["certifications"] or v["extras"]:
+        body.append(section(lab["certifications"]))
+        for cert in v["certifications"] + v["extras"]:
+            body.append(para([run(cert, size=sz["small"], color=c["body"])], after=30, line=245))
+
+    if v["languages"]:
+        body.append(section(lab["languages"]))
+        body.append(para([run(t["skills_separator"].join(v["languages"]), size=sz["small"], color=c["body"])], after=40, line=250))
 
     document_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        "<w:body>"
-        + "".join(paragraphs)
-        + '<w:sectPr>'
-        '<w:pgSz w:w="12240" w:h="15840"/>'
-        '<w:pgMar w:top="864" w:right="936" w:bottom="864" w:left="936" w:header="432" w:footer="432" w:gutter="0"/>'
-        "</w:sectPr>"
-        "</w:body></w:document>"
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+        + "".join(body)
+        + f'<w:sectPr><w:pgSz w:w="{page["width"]}" w:h="{page["height"]}"/>'
+        f'<w:pgMar w:top="{page["top"]}" w:right="{page["right"]}" w:bottom="{page["bottom"]}" w:left="{page["left"]}" w:header="432" w:footer="432" w:gutter="0"/>'
+        "</w:sectPr></w:body></w:document>"
     )
-
     styles_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-        "<w:docDefaults>"
-        "<w:rPrDefault><w:rPr>"
-        '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>'
-        '<w:sz w:val="20"/><w:szCs w:val="20"/>'
-        '<w:color w:val="18181B"/>'
+        "<w:docDefaults><w:rPrDefault><w:rPr>"
+        f'<w:rFonts w:ascii="{font}" w:hAnsi="{font}" w:cs="{font}"/>'
+        f'<w:color w:val="{c["ink"]}"/><w:sz w:val="{sz["body"]}"/><w:szCs w:val="{sz["body"]}"/>'
+        f'<w:lang w:val="{lang}" w:eastAsia="{lang}"/>'
         "</w:rPr></w:rPrDefault>"
-        "</w:docDefaults>"
-        '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">'
-        '<w:name w:val="Normal"/><w:qFormat/>'
-        "</w:style>"
-        '<w:style w:type="paragraph" w:styleId="Heading1">'
-        '<w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:qFormat/>'
-        "<w:rPr><w:b/><w:sz w:val=\"38\"/></w:rPr>"
-        "</w:style>"
-        '<w:style w:type="paragraph" w:styleId="Heading2">'
-        '<w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:qFormat/>'
-        "<w:rPr><w:b/><w:sz w:val=\"19\"/></w:rPr>"
-        "</w:style>"
+        '<w:pPrDefault><w:pPr><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults>'
+        '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:qFormat/>'
+        f'<w:rPr><w:b/><w:sz w:val="{sz["name"]}"/></w:rPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:qFormat/>'
+        f'<w:rPr><w:b/><w:caps/><w:color w:val="{c["accent"]}"/><w:sz w:val="{sz["section"]}"/></w:rPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="DatedRow"><w:name w:val="Dated Row"/><w:basedOn w:val="Normal"/>'
+        f'<w:pPr><w:tabs><w:tab w:val="right" w:pos="{right_edge}"/></w:tabs></w:pPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="CVBullet"><w:name w:val="CV Bullet"/><w:basedOn w:val="Normal"/>'
+        '<w:pPr><w:tabs><w:tab w:val="left" w:pos="300"/></w:tabs><w:ind w:left="300" w:hanging="220"/></w:pPr></w:style>'
         "</w:styles>"
     )
-
+    title = f"{v['name']} — CV"
+    if job_item and job_item.get("company"):
+        title += f" — {sanitize_ats_text(str(job_item.get('company')))}"
+    core_xml = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+        f"<dc:title>{_xml_esc(title)}</dc:title><dc:creator>{_xml_esc(v['name'])}</dc:creator>"
+        f'<cp:lastModifiedBy>{_xml_esc(v["name"])}</cp:lastModifiedBy><dc:language>{lang}</dc:language>'
+        "</cp:coreProperties>"
+    )
     content_types_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -2640,27 +3103,27 @@ def render_minimalist_cv_docx(cv_data, job_item=None):
         '<Default Extension="xml" ContentType="application/xml"/>'
         '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
         '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
         "</Types>"
     )
-
     rels_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>'
         "</Relationships>"
     )
-
     doc_rels_xml = (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
         "</Relationships>"
     )
-
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("[Content_Types].xml", content_types_xml)
         zf.writestr("_rels/.rels", rels_xml)
+        zf.writestr("docProps/core.xml", core_xml)
         zf.writestr("word/_rels/document.xml.rels", doc_rels_xml)
         zf.writestr("word/styles.xml", styles_xml)
         zf.writestr("word/document.xml", document_xml)
@@ -2668,15 +3131,24 @@ def render_minimalist_cv_docx(cv_data, job_item=None):
 
 
 def extract_docx_text(docx_bytes):
-    """Extract plain text from a `.docx` byte buffer for verification and testing."""
+    """Extract plain text from a `.docx` byte buffer for verification and testing: one line per
+    paragraph, a tab for each tab stop, a newline for each line break."""
     with zipfile.ZipFile(io.BytesIO(docx_bytes), "r") as zf:
         xml_data = zf.read("word/document.xml").decode("utf-8", errors="replace")
     paragraphs = re.findall(r"<w:p\b[^>]*>(.*?)</w:p>", xml_data, re.S)
     out = []
     for p in paragraphs:
-        texts = [html.unescape(t) for t in re.findall(r"<w:t\b[^>]*>(.*?)</w:t>", p, re.S)]
-        if texts:
-            out.append("".join(texts))
+        tokens = re.findall(r"<w:t\b[^>]*>.*?</w:t>|<w:tab/>|<w:br/>", p, re.S)
+        text = ""
+        for token in tokens:
+            if token == "<w:tab/>":
+                text += "\t"
+            elif token == "<w:br/>":
+                text += "\n"
+            else:
+                text += html.unescape(re.sub(r"</?w:t\b[^>]*>", "", token))
+        if tokens:
+            out.append(text)
     return "\n".join(out)
 
 
@@ -2705,85 +3177,126 @@ def extract_pdf_text(pdf_bytes):
     return "\n".join(re.sub(r"\\([()\\])", r"\1", line) for line in lines)
 
 
+# Approximate Helvetica advance widths (per 1000 em) so the PDF can right-align dates.
+_HELV_WIDE = set("mwMW@%")
+_HELV_NARROW = set("iljt!|.,:;'()-fI ")
+
+
+def _helvetica_width(text, size):
+    units = 0
+    for ch in str(text or ""):
+        if ch in _HELV_WIDE:
+            units += 889
+        elif ch in _HELV_NARROW:
+            units += 278
+        elif ch.isupper():
+            units += 680
+        elif ch.isdigit():
+            units += 556
+        else:
+            units += 540
+    return units * size / 1000.0
+
+
 def render_minimalist_cv_pdf(cv_data, job_item=None):
-    """Generate a clean, single-column ATS-readable PDF 1.4 document in pure stdlib."""
-    cv_data = sanitize_cv_data_for_ats(cv_data or {})
+    """Lay the tailored CV out as a PDF 1.4 file (pure stdlib) following `CV_TEMPLATE`:
+    single column, Helvetica, section rules, dates on the right."""
+    v = _cv_view(cv_data, job_item)
+    lab = CV_TEMPLATE["labels"]
+    left, right, top = 48, 564, 750
 
     def pdf_str(s):
-        """`pdf_safe_text` plus the escaping a PDF string literal needs."""
         return pdf_safe_text(s).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
-    full_name = cv_data.get("full_name") or "Candidate"
-    target_direction = cv_data.get("target_direction") or infer_target_direction(
-        job_item or {}, None, cv_data.get("core_skills") or []
-    )
-    headline = cv_data.get("target_headline") or ""
-    contact = cv_data.get("contact_line") or ""
-    summary = cv_data.get("summary") or ""
-    skills = [s for s in (cv_data.get("core_skills") or []) if s]
-
     pages_ops = [[]]
-    y = 750
+    y = top
 
-    def add_line(txt, font="F1", size=9.5, leading=13, x=48):
+    def ensure(space=0):
         nonlocal y
-        if y < 52:
+        if y - space < 52:
             pages_ops.append([])
-            y = 750
+            y = top
+
+    def text_at(txt, x, font="F1", size=9.5):
         pages_ops[-1].append(f"BT /{font} {size} Tf 1 0 0 1 {x} {y:.1f} Tm ({pdf_str(txt)}) Tj ET")
+
+    def add_line(txt, font="F1", size=9.5, leading=13, x=left, right_txt="", right_font="F1", right_size=8.5):
+        nonlocal y
+        ensure()
+        text_at(txt, x, font, size)
+        if right_txt:
+            rx = right - _helvetica_width(pdf_safe_text(right_txt), right_size)
+            if rx > x + _helvetica_width(pdf_safe_text(txt), size) + 14:
+                text_at(right_txt, rx, right_font, right_size)
+            else:
+                y -= leading
+                ensure()
+                text_at(right_txt, x, right_font, right_size)
         y -= leading
 
-    def add_wrapped(txt, width=95, font="F1", size=9.5, leading=13, x=48, prefix=""):
+    def add_wrapped(txt, width=96, font="F1", size=9.5, leading=13, x=left, prefix=""):
         for idx, ln in enumerate(textwrap.wrap(str(txt or ""), width=width) or [""]):
-            line_txt = f"{prefix}{ln}" if idx == 0 else ("   " + ln if prefix else ln)
-            add_line(line_txt, font=font, size=size, leading=leading, x=x)
+            add_line((prefix + ln) if idx == 0 else (("   " + ln) if prefix else ln), font=font, size=size, leading=leading, x=x)
 
-    add_line(full_name, font="F2", size=17, leading=19)
-    if target_direction:
-        add_wrapped(target_direction, width=90, font="F2", size=10, leading=13.5)
-    if headline:
-        add_wrapped(headline, width=92, font="F2", size=9.5, leading=13)
-    if contact:
-        add_line(contact, font="F1", size=8.5, leading=14)
-    pages_ops[-1].append(f"0.7 w 48 {y + 6:.1f} m 564 {y + 6:.1f} l S")
-    y -= 6
+    def rule(weight=0.5, gap=6):
+        nonlocal y
+        pages_ops[-1].append(f"{weight} w {left} {y + gap:.1f} m {right} {y + gap:.1f} l S")
 
-    if summary:
-        add_line("EXECUTIVE SUMMARY", font="F2", size=9.5, leading=13)
-        add_wrapped(summary, width=96, font="F1", size=9.2, leading=12.5)
+    def section(title):
+        nonlocal y
+        ensure(40)
         y -= 4
+        add_line(title.upper(), font="F2", size=8.5, leading=11)
+        rule(0.4, 7)
+        y -= 2
 
-    if skills:
-        add_line("CORE COMPETENCIES & KEY SKILLS", font="F2", size=9.5, leading=13)
-        add_wrapped(" | ".join(skills), width=96, font="F1", size=9.0, leading=12.5)
-        y -= 4
+    add_line(v["name"], font="F2", size=18, leading=20)
+    if v["contact"]:
+        add_wrapped(v["contact"], width=110, font="F1", size=8.5, leading=12)
+    if v["direction"]:
+        add_wrapped(v["direction"], width=92, font="F2", size=10, leading=13)
+    if v["headline"]:
+        add_wrapped(v["headline"], width=100, font="F1", size=9.5, leading=12.5)
+    rule(1.0, 5)
+    y -= 8
 
-    if cv_data.get("experience"):
-        add_line("PROFESSIONAL EXPERIENCE", font="F2", size=9.5, leading=13)
-        for exp in cv_data.get("experience") or []:
-            hdr = f"{exp.get('role', '')} - {exp.get('company', '')}"
-            if exp.get("location"):
-                hdr += f" ({exp.get('location')})"
-            if exp.get("dates"):
-                hdr += f" | {exp.get('dates')}"
-            add_wrapped(hdr, width=92, font="F2", size=9.5, leading=13)
-            if exp.get("company_context"):
-                add_wrapped(exp["company_context"], width=95, font="F1", size=8.4, leading=11.5, x=48)
-            for b in exp.get("bullets") or []:
-                if b:
-                    add_wrapped(b, width=92, font="F1", size=9.0, leading=12, x=56, prefix="- ")
+    if v["summary"]:
+        section(lab["summary"])
+        add_wrapped(v["summary"], width=100, font="F1", size=9.3, leading=12.5)
+    if v["skills"]:
+        section(lab["skills"])
+        add_wrapped(" | ".join(v["skills"]), width=104, font="F1", size=9.0, leading=12.5)
+    if v["positions"]:
+        section(lab["experience"])
+        for pos in v["positions"]:
+            ensure(42)
             y -= 3
-
-    languages = [s for s in (cv_data.get("languages") or []) if s]
-    if cv_data.get("education") or languages:
-        add_line("EDUCATION, CERTIFICATIONS & LANGUAGES", font="F2", size=9.5, leading=13)
-        for edu in cv_data.get("education") or []:
-            line_edu = f"{edu.get('degree', '')} - {edu.get('institution', '')}"
-            if edu.get("dates"):
-                line_edu += f" ({edu.get('dates')})"
-            add_wrapped(line_edu, width=95, font="F1", size=9.0, leading=12.5)
-        if languages:
-            add_wrapped("Languages: " + " | ".join(languages), width=95, font="F1", size=9.0, leading=12.5)
+            if pos.get("note"):
+                add_wrapped(pos["note"], width=106, font="F1", size=8.6, leading=11.5)
+                continue
+            role_lines = textwrap.wrap(pos["role"], width=84) or [""]
+            for l_idx, ln in enumerate(role_lines):
+                is_last = l_idx == len(role_lines) - 1
+                add_line(ln, font="F2", size=9.6, leading=12, right_txt=pos["dates"] if is_last else "")
+            add_wrapped(pos["company"] + (f"  |  {pos['location']}" if pos["location"] else ""), width=100, font="F2", size=8.8, leading=11.5)
+            if pos["context"]:
+                add_wrapped(pos["context"], width=108, font="F1", size=8.3, leading=11)
+            for b in pos["bullets"]:
+                add_wrapped(b, width=96, font="F1", size=9.0, leading=12, x=left + 8, prefix="- ")
+    if v["education"]:
+        section(lab["education"])
+        for edu in v["education"]:
+            line_edu = edu.get("degree") or ""
+            if edu.get("institution"):
+                line_edu += f" - {edu['institution']}"
+            add_line(line_edu, font="F1", size=9.0, leading=12.5, right_txt=edu.get("dates") or "")
+    if v["certifications"] or v["extras"]:
+        section(lab["certifications"])
+        for cert in v["certifications"] + v["extras"]:
+            add_wrapped(cert, width=106, font="F1", size=9.0, leading=12)
+    if v["languages"]:
+        section(lab["languages"])
+        add_wrapped(" | ".join(v["languages"]), width=104, font="F1", size=9.0, leading=12.5)
 
     kid_refs = " ".join(f"{5 + 2 * i} 0 R" for i in range(len(pages_ops)))
     objs = [
@@ -2793,15 +3306,12 @@ def render_minimalist_cv_pdf(cv_data, job_item=None):
         b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n",
     ]
     for i, p_ops in enumerate(pages_ops):
-        page_id = 5 + 2 * i
-        content_id = 6 + 2 * i
+        page_id, content_id = 5 + 2 * i, 6 + 2 * i
         stream_bytes = "\n".join(p_ops).encode("latin-1", errors="replace")
         objs.append(
             f"{page_id} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {content_id} 0 R >>\nendobj\n".encode("ascii")
         )
-        objs.append(
-            f"{content_id} 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii") + stream_bytes + b"\nendstream\nendobj\n"
-        )
+        objs.append(f"{content_id} 0 obj\n<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii") + stream_bytes + b"\nendstream\nendobj\n")
     out = bytearray(b"%PDF-1.4\n")
     offsets = []
     for o in objs:
@@ -2811,177 +3321,124 @@ def render_minimalist_cv_pdf(cv_data, job_item=None):
     out.extend(f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode("ascii"))
     for off in offsets:
         out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
-    out.extend(
-        f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii")
-    )
+    out.extend(f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii"))
     return bytes(out)
 
 
+def _html_bullet(text, esc):
+    label, rest = split_bullet_label(text)
+    if label:
+        return f"<li><strong>{esc(label)}:</strong> {esc(rest)}</li>"
+    return f"<li>{esc(text)}</li>"
+
+
 def render_minimalist_cv_html(cv_data, job_item=None):
-    """Render a sleek, single-page print-ready & ATS-structured minimalist CV in HTML."""
-    cv_data = sanitize_cv_data_for_ats(cv_data or {})
+    """Lay the tailored CV out as a print-ready HTML page from `CV_TEMPLATE` (the same
+    structure and colours as the .docx, for previewing and printing to PDF)."""
+    v = _cv_view(cv_data, job_item)
+    t = CV_TEMPLATE
+    col = {k: "#" + val for k, val in t["colors"].items()}
+    lab = t["labels"]
     esc = html.escape
-    full_name = esc(cv_data.get("full_name", "Candidate"))
-    raw_dir = cv_data.get("target_direction") or infer_target_direction(
-        job_item or {}, None, cv_data.get("core_skills") or []
-    )
-    direction = esc(raw_dir)
-    headline = esc(cv_data.get("target_headline", ""))
-    contact = esc(cv_data.get("contact_line", ""))
-    summary = esc(cv_data.get("summary", ""))
-    skills = [esc(s) for s in (cv_data.get("core_skills") or []) if s]
-    skills_html = "".join(f"<span class='skill-pill'>{s}</span>" for s in skills)
 
-    exp_blocks = []
-    for exp in cv_data.get("experience") or []:
-        bullets = "".join(f"<li>{esc(b)}</li>" for b in (exp.get("bullets") or []) if b)
-        loc_part = f" &middot; {esc(exp.get('location', ''))}" if exp.get("location") else ""
-        ctx_part = (
-            f"<div class='company-ctx'>{esc(exp.get('company_context', ''))}</div>"
-            if exp.get("company_context")
-            else ""
-        )
-        exp_blocks.append(f"""
-        <div class="job">
-          <div class="job-head">
-            <div><span class="role">{esc(exp.get('role', ''))}</span> &mdash; <span class="company">{esc(exp.get('company', ''))}</span>{loc_part}</div>
-            <div class="dates">{esc(exp.get('dates', ''))}</div>
-          </div>
-          {ctx_part}
-          <ul>{bullets}</ul>
-        </div>""")
+    def section(title):
+        return f"<h2>{esc(title)}</h2>"
 
-    edu_blocks = []
-    for edu in cv_data.get("education") or []:
-        dates_part = f" <span class='dates'>({esc(edu.get('dates', ''))})</span>" if edu.get("dates") else ""
-        edu_blocks.append(
-            f"<div class='edu'><strong>{esc(edu.get('degree', ''))}</strong> &mdash; "
-            f"{esc(edu.get('institution', ''))}{dates_part}</div>"
-        )
-    languages = [esc(s) for s in (cv_data.get("languages") or []) if s]
-    if languages:
-        edu_blocks.append(f"<div class='edu'><strong>Languages:</strong> {' &middot; '.join(languages)}</div>")
+    parts = []
+    if v["summary"]:
+        parts.append(section(lab["summary"]) + f'<p class="summary">{esc(v["summary"])}</p>')
+    if v["skills"]:
+        parts.append(section(lab["skills"]) + '<div class="skills">' + "".join(f'<span class="skill">{esc(s)}</span>' for s in v["skills"]) + "</div>")
+    if v["positions"]:
+        blocks = []
+        for pos in v["positions"]:
+            if pos.get("note"):
+                blocks.append(f'<div class="line">{esc(pos["note"])}</div>')
+                continue
+            bullets = "".join(_html_bullet(b, esc) for b in pos["bullets"])
+            loc = f'<span class="loc"> &middot; {esc(pos["location"])}</span>' if pos["location"] else ""
+            ctx = f'<div class="ctx">{esc(pos["context"])}</div>' if pos["context"] else ""
+            blocks.append(
+                '<div class="job">'
+                f'<div class="job-head"><span class="role">{esc(pos["role"])}</span><span class="dates">{esc(pos["dates"])}</span></div>'
+                f'<div class="company">{esc(pos["company"])}{loc}</div>{ctx}'
+                + (f"<ul>{bullets}</ul>" if bullets else "")
+                + "</div>"
+            )
+        parts.append(section(lab["experience"]) + "".join(blocks))
+    if v["education"]:
+        rows = []
+        for edu in v["education"]:
+            inst = f' <span class="inst">&mdash; {esc(edu["institution"])}</span>' if edu.get("institution") else ""
+            rows.append(f'<div class="edu"><span><strong>{esc(edu.get("degree") or "")}</strong>{inst}</span><span class="dates">{esc(edu.get("dates") or "")}</span></div>')
+        parts.append(section(lab["education"]) + "".join(rows))
+    if v["certifications"] or v["extras"]:
+        parts.append(section(lab["certifications"]) + "".join(f'<div class="line">{esc(x)}</div>' for x in v["certifications"] + v["extras"]))
+    if v["languages"]:
+        parts.append(section(lab["languages"]) + '<div class="line">' + " &middot; ".join(esc(x) for x in v["languages"]) + "</div>")
 
     target_note = ""
     if job_item:
-        an_meta = job_item.get("llm_analysis") if isinstance(job_item, dict) else None
-        src_badge = ""
-        if isinstance(an_meta, dict):
-            if an_meta.get("tailor_source") == "gemini":
-                src_badge = f" (Gemini AI &middot; {esc(str(an_meta.get('tailor_model') or DEFAULT_LLM_MODEL))})"
-            elif an_meta.get("tailor_source") == "deterministic":
-                src_badge = " (Deterministic ATS Fallback)"
+        meta = job_item.get("llm_analysis") if isinstance(job_item, dict) else None
+        badge = ""
+        if isinstance(meta, dict):
+            if meta.get("tailor_source") == "gemini":
+                badge = f" (Gemini AI &middot; {esc(str(meta.get('tailor_model') or DEFAULT_LLM_MODEL))})"
+            elif meta.get("tailor_source") == "deterministic":
+                badge = " (Deterministic ATS Fallback)"
         target_note = (
-            f"Tailored by Lucy{src_badge} for: {esc(sanitize_ats_text(job_item.get('title', '')))} "
+            f"Tailored by Lucy{badge} for: {esc(sanitize_ats_text(job_item.get('title', '')))} "
             f"at {esc(sanitize_ats_text(job_item.get('company', '')))}"
         )
+    page_lang = "es" if v["language"].lower().startswith(("spanish", "español", "espanol")) else "en"
 
     return f"""<!doctype html>
-<html lang="en">
+<html lang="{page_lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{full_name} — Minimalist CV</title>
+<title>{esc(v['name'])} — CV</title>
 <style>
-  @page {{ size: A4; margin: 14mm 16mm; }}
+  @page {{ size: Letter; margin: 0.6in 0.65in; }}
   * {{ box-sizing: border-box; }}
-  body {{
-    font: 10pt/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    color: #18181b;
-    background: #f4f4f5;
-    margin: 0;
-    padding: 24px 12px;
-  }}
-  .sheet {{
-    max-width: 780px;
-    margin: 0 auto;
-    background: #ffffff;
-    padding: 36px 42px;
-    border-radius: 10px;
-    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-  }}
-  .toolbar {{
-    max-width: 780px;
-    margin: 0 auto 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 9pt;
-    color: #52525b;
-  }}
-  .print-btn {{
-    background: #0f766e;
-    color: #ffffff;
-    border: none;
-    padding: 7px 14px;
-    border-radius: 6px;
-    font-weight: 600;
-    cursor: pointer;
-    font-size: 9pt;
-  }}
-  h1 {{ font-size: 21pt; font-weight: 800; margin: 0; letter-spacing: -0.4px; color: #09090b; }}
-  .direction {{ font-size: 10.5pt; font-weight: 700; color: #0f766e; margin: 4px 0 2px; }}
-  .headline {{ font-size: 10pt; font-weight: 600; color: #27272a; margin: 0 0 5px; }}
-  .contact {{ font-size: 9pt; color: #52525b; padding-bottom: 10px; border-bottom: 1.5px solid #18181b; margin-bottom: 12px; }}
-  h2 {{
-    font-size: 8.5pt;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 1.2px;
-    color: #0f766e;
-    margin: 14px 0 6px;
-    padding-bottom: 3px;
-    border-bottom: 1px solid #e4e4e7;
-  }}
-  .summary {{ font-size: 9.8pt; color: #27272a; margin: 0 0 8px; }}
-  .skills {{ display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }}
-  .skill-pill {{
-    font-size: 8.8pt;
-    background: #f4f4f5;
-    color: #27272a;
-    padding: 2px 8px;
-    border-radius: 4px;
-    border: 1px solid #e4e4e7;
-    font-weight: 500;
-  }}
-  .job {{ margin-bottom: 10px; page-break-inside: avoid; }}
-  .job-head {{ display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 2px; }}
-  .role {{ font-weight: 700; font-size: 10pt; color: #09090b; }}
-  .company {{ font-weight: 600; color: #0f766e; }}
-  .company-ctx {{ font-size: 8.8pt; font-style: italic; color: #52525b; margin: 1px 0 3px; line-height: 1.35; }}
-  .dates {{ font-size: 8.8pt; color: #71717a; white-space: nowrap; }}
-  ul {{ margin: 3px 0 0 16px; padding: 0; }}
-  li {{ margin-bottom: 3px; font-size: 9.5pt; color: #27272a; }}
-  .edu {{ font-size: 9.5pt; margin-bottom: 4px; }}
-  @media print {{
-    body {{ background: #ffffff; padding: 0; }}
-    .sheet {{ box-shadow: none; padding: 0; max-width: 100%; border-radius: 0; }}
-    .toolbar {{ display: none; }}
-  }}
+  body {{ font: 10pt/1.4 Calibri, Carlito, "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif; color: {col['ink']}; background: #f4f4f5; margin: 0; padding: 24px 12px; }}
+  .toolbar {{ max-width: 8.5in; margin: 0 auto 12px; display: flex; justify-content: space-between; align-items: center; font-size: 9pt; color: {col['muted']}; }}
+  .print-btn {{ background: {col['accent']}; color: #ffffff; border: none; padding: 7px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 9pt; }}
+  .sheet {{ max-width: 8.5in; margin: 0 auto; background: #ffffff; padding: 0.6in 0.65in; border-radius: 6px; box-shadow: 0 4px 20px rgba(0,0,0,0.06); }}
+  h1 {{ font-size: 22pt; font-weight: 700; margin: 0 0 2px; letter-spacing: -0.3px; color: {col['ink']}; line-height: 1.15; }}
+  .contact {{ font-size: 9pt; color: {col['muted']}; margin: 0 0 6px; }}
+  .direction {{ font-size: 10.5pt; font-weight: 700; color: {col['accent']}; margin: 0 0 2px; }}
+  .headline {{ font-size: 10pt; color: {col['body']}; margin: 0; }}
+  .header {{ padding-bottom: 8px; border-bottom: 1.5px solid {col['rule_strong']}; margin-bottom: 4px; }}
+  h2 {{ font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 1.2px; color: {col['accent']}; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1px solid {col['rule']}; }}
+  .summary {{ font-size: 10pt; color: {col['body']}; margin: 0; line-height: 1.45; }}
+  .skills {{ display: flex; flex-wrap: wrap; gap: 5px 6px; }}
+  .skill {{ font-size: 9pt; color: {col['body']}; background: #f4f4f5; border: 1px solid #e4e4e7; border-radius: 4px; padding: 2px 8px; }}
+  .job {{ margin: 9px 0 0; page-break-inside: avoid; }}
+  .job-head {{ display: flex; align-items: baseline; }}
+  .role {{ font-size: 10.5pt; font-weight: 700; color: {col['accent']}; }}
+  .dates {{ font-size: 9pt; color: {col['faint']}; white-space: nowrap; margin-left: auto; padding-left: 10px; }}
+  .company {{ font-size: 9.5pt; font-weight: 700; color: {col['ink']}; margin-top: 1px; }}
+  .loc {{ font-size: 9pt; font-weight: 400; color: {col['muted']}; }}
+  .ctx {{ font-size: 8.5pt; font-style: italic; color: {col['muted']}; margin: 1px 0 2px; line-height: 1.35; }}
+  ul {{ margin: 3px 0 0 15px; padding: 0; }}
+  li {{ margin-bottom: 2px; font-size: 9.5pt; color: {col['body']}; line-height: 1.4; }}
+  .edu {{ display: flex; justify-content: space-between; gap: 10px; font-size: 9.5pt; margin-bottom: 3px; }}
+  .inst {{ color: {col['body']}; }}
+  .line {{ font-size: 9.5pt; color: {col['body']}; margin-bottom: 3px; }}
+  @media print {{ body {{ background: #ffffff; padding: 0; }} .sheet {{ box-shadow: none; padding: 0; max-width: 100%; border-radius: 0; }} .toolbar {{ display: none; }} }}
 </style>
 </head>
 <body>
-  <div class="toolbar">
-    <span>{target_note}</span>
-    <button class="print-btn" onclick="window.print()">Save as PDF / Print</button>
-  </div>
+  <div class="toolbar"><span>{target_note}</span><button class="print-btn" onclick="window.print()">Save as PDF / Print</button></div>
   <div class="sheet">
-    <h1>{full_name}</h1>
-    <div class="direction">{direction}</div>
-    <div class="headline">{headline}</div>
-    <div class="contact">{contact}</div>
-
-    <h2>Executive Summary</h2>
-    <p class="summary">{summary}</p>
-
-    <h2>Core Competencies &amp; Key Skills</h2>
-    <div class="skills">{skills_html}</div>
-
-    <h2>Professional Experience</h2>
-    {''.join(exp_blocks)}
-
-    <h2>Education &amp; Certifications</h2>
-    {''.join(edu_blocks)}
+    <div class="header">
+    <h1>{esc(v['name'])}</h1>
+    <div class="contact">{esc(v['contact'])}</div>
+    <div class="direction">{esc(v['direction'])}</div>
+    <div class="headline">{esc(v['headline'])}</div>
+    </div>
+    {''.join(parts)}
   </div>
 </body>
 </html>"""
@@ -3998,7 +4455,7 @@ def play_text(play_id, cv_attached, fields):
 def compose_lucy_note_prompt(
     sub_cfg, top_job, rel_ctx, today, lens, shape, play, cv_snapshot,
     upgrade_count, hot_count, total_count, cvs_today_count, is_quiet_spotlight, language="English",
-    quiet_day=False, active_count=None, ai_rejected_count=0, held_count=0, liked=None,
+    quiet_day=False, active_count=None, ai_rejected_count=0, held_count=0, liked=None, told=None,
 ):
     """Assemble the grounded prompt for today's note.
 
@@ -4083,6 +4540,12 @@ def compose_lucy_note_prompt(
         if liked
         else ""
     )
+    told_line = (
+        "What they told me when I asked (true facts; refer to at most one, lightly, never quote it back): "
+        + "; ".join(str(x) for x in told[:4]) + "\n"
+        if told
+        else ""
+    )
 
     def _quoted(items):
         return "; ".join(f"'{str(x)[:140]}'" for x in items) if items else "(none yet)"
@@ -4106,6 +4569,7 @@ def compose_lucy_note_prompt(
         f"Career identity from their real master CV: {cv_snapshot or 'Experienced professional targeting a step-up role in Jalisco or Remote Mexico'}\n"
         + (f"Career goal / north star: {career_goal}\n" if career_goal else "")
         + liked_line
+        + told_line
         + "\n=== LAST NIGHT'S SWEEP (REAL FACTS: use these, never invent others) ===\n"
         f"Employer career portals swept: {b_cnt}\n"
         f"Run context: {mode_note}\n"
@@ -4388,7 +4852,7 @@ def generate_daily_briefing_pack(
     sub_cfg, top_job, upgrade_count, hot_count, total_count, today,
     rel_ctx=None, cvs_today_count=0, is_quiet_spotlight=False, root=ROOT,
     quiet_day=False, active_count=None, ai_rejected_count=0, held_count=0, likes_available=False,
-    liked=None,
+    liked=None, told=None,
 ):
     """Generate today's note for the subscriber: the pack the email is built from.
 
@@ -4495,7 +4959,7 @@ def generate_daily_briefing_pack(
             sub_cfg, top_job, rel_ctx, today, (lens_title, lens_guidance), (shape_key, shape_text),
             (play_id, play_guidance), cv_snapshot, upgrade_count, hot_count, total_count, cvs_today_count,
             is_quiet_spotlight, language=language, quiet_day=quiet_day, active_count=active_count,
-            ai_rejected_count=ai_rejected_count, held_count=held_count, liked=liked,
+            ai_rejected_count=ai_rejected_count, held_count=held_count, liked=liked, told=told,
         )
         try:
             res = call_gemini_daily_motivation(
@@ -4829,10 +5293,13 @@ def fetch_feedback_emails(today, lookback_days=FEEDBACK_LOOKBACK_DAYS):
             status, _ = conn.select(quoted_mailbox, readonly=True)
             if status != "OK":
                 raise RuntimeError(f"cannot open mailbox {mailbox!r}")
-            status, found = conn.search(None, "SINCE", since_text, "SUBJECT", f'"{FEEDBACK_MARKER}"')
-            if status != "OK":
-                raise RuntimeError("mailbox search failed")
-            for number in ((found or [b""])[0] or b"").split()[-FEEDBACK_MAX_MESSAGES:]:
+            numbers = []
+            for marker in (FEEDBACK_MARKER, ASK_MARKER):
+                status, found = conn.search(None, "SINCE", since_text, "SUBJECT", f'"{marker}"')
+                if status != "OK":
+                    raise RuntimeError("mailbox search failed")
+                numbers += [n for n in ((found or [b""])[0] or b"").split() if n not in numbers]
+            for number in numbers[-FEEDBACK_MAX_MESSAGES:]:
                 try:
                     message = _fetch_feedback_message(conn, number)
                 except Exception as e:
@@ -4853,6 +5320,653 @@ def fetch_feedback_emails(today, lookback_days=FEEDBACK_LOOKBACK_DAYS):
         )
         return []
     return messages
+
+
+# --------------------------------------------------------------------------
+# conversation: Lucy's questions, and the answers that improve the master CV
+# --------------------------------------------------------------------------
+#
+# Lucy reads each master CV the way a parser and a recruiter would and finds what is missing: a
+# role without dates, a role with no measurable result, a role with a single line, no phone
+# number, no languages. She asks one question per briefing, never two, and never the same one
+# twice (a question is shown once, reminded once after five days, then rests). Between the gaps
+# she asks something general now and then (remote or on-site, relocation, the largest team led)
+# and, when Gemini is available, one question of her own about an experience worth more detail.
+#
+# The subscriber answers by replying to a pre-filled email (same signed reference, same mailbox
+# and same IMAP reading as the likes). The next run applies the answer: dates, a phone number, a
+# languages section or a new bullet go straight into `cvs/<id>.md`; richer answers are merged by
+# Gemini into the role they belong to, under the same grounding rules as the tailored CVs; general
+# answers become preferences that the match gate and Lucy's note read. The next briefing says
+# thank you and what changed. From then on every tailored CV is built from the better master.
+#
+# Transport (mailto + IMAP) stays apart from learning (`ingest_answers` takes plain dicts), and
+# nothing here can touch a master CV that does not live under the run's own folder.
+
+ASK_MARKER = "LUCYASK"
+ASK_REF_RE = re.compile(r"LUCYASK[ -]v1-([0-9a-f]{10})-([0-9a-f]{12})-([0-9a-f]{20})")
+ASK_ANSWER_PROMPT = "Your answer:"
+ASK_SEND_HINT = "(Press send. Lucy reads it on her next run and updates your CV.)"
+ASK_MAX_ANSWER_CHARS = 1500
+ASK_REMINDER_AFTER_DAYS = 5      # an unanswered question is shown once more after this many days
+ASK_MIN_GAP_DAYS = 3             # between questions that are nice to have (not parser-critical)
+ASK_GEMINI_EVERY_DAYS = 14       # at most one Gemini-written question in this many days
+ASK_MAX_RECORDS = 80
+ASK_MAX_SEEN_IDS = 300
+ASK_CRITICAL_KINDS = ("dates", "contact", "languages")
+ASK_ROLE_KINDS = ("metric", "thin", "gemini")
+CV_UPDATES_MANIFEST = "cv_updates.txt"    # under out/: the master CV files this run rewrote
+
+GENERAL_QUESTIONS = (
+    ("work_mode", "Remote, hybrid or on-site: which of the three do you accept, and which do you prefer?",
+     "It changes which roles I put first."),
+    ("relocation", "Would you relocate, within Mexico or abroad, for the right role? If yes, where?",
+     "Some of the best step-ups sit in another city."),
+    ("scope", "What is the largest team, budget or portfolio you have led? If it is not in your CV yet, I will put it there.",
+     "Scope is the first thing a director-level screen looks for."),
+    ("priority", "If two roles arrived the same morning, one a step up in title and one a step into a new domain, which would you open first?",
+     "It tells me how to rank your briefing."),
+    ("avoid", "Is there an employer or an industry you would rather not hear about from me?",
+     "I would rather not waste your mornings."),
+)
+_ASK_SENTENCE_END_RE = re.compile(r"\(Press send|" + ASK_MARKER + r"|\n\s*>|\n\s*--|\n\s*(?:Sent from|Enviado desde|Enviado do|Get Outlook)\b|\n\s*On .{0,120}wrote:|\n\s*Lucy asked:", re.I)
+_MONTH_WORDS = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|ene|abr|ago|dic)[a-z]*\.?"
+_DATE_POINT_RE = rf"(?:{_MONTH_WORDS}\s+)?(?:19|20)\d{{2}}"
+_DATE_RANGE_RE = re.compile(
+    rf"({_DATE_POINT_RE})\s*(?:–|—|-|to|until|hasta|a|through)\s*({_DATE_POINT_RE}|present|current|today|now|actualidad|presente)", re.I
+)
+_PHONE_RE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
+
+LLM_ASK_SYSTEM_PROMPT = """You are Lucy, a headhunter who keeps one candidate's master CV sharp. Read the master CV and the career goal and ask ONE question whose answer would strengthen the CV most for that goal: a missing measurable result, a missing scope (team size, budget, geography, volume), a tool or method the goal implies but the CV does not show, or an experience described too thinly. Name the employer or the role in the question so the candidate knows which experience you mean. Never ask for something the CV already states, and never repeat a question from the list of questions already asked. One sentence, under 220 characters, warm and direct, plain words, no brackets, quotes or braces.
+Return ONLY valid JSON: {"question": "...", "role": "exact role title from the CV", "company": "exact employer from the CV", "why": "one short clause on why it matters for the goal"}"""
+
+LLM_MERGE_SYSTEM_PROMPT = """You are Lucy, a headhunter who maintains one candidate's master CV. You receive one role of the CV (its current bullets), a question you asked the candidate and the candidate's answer. Write the 1 to 3 new bullets that add what the answer says to that role, each as a short label naming the project or outcome, a colon, then the action with its scope and result (for example "Team leadership: led a team of 12 analysts across three countries"). Use only facts from the answer and the existing bullets; never invent or change a number; do not repeat a bullet that already exists. If the question was about the summary, return instead the full summary rewritten with the new fact, keeping every number of the current summary. Enterprise job portals reject these characters: < > [ ] " { } \\ ; never use them. Return ONLY valid JSON: {"bullets": ["Label: text"], "summary": ""}"""
+
+
+def conversation_state(sub_state):
+    """The subscriber's conversation record inside their state, with every list present."""
+    conv = sub_state.get("conversation") if isinstance(sub_state, dict) else None
+    if not isinstance(conv, dict):
+        conv = {}
+        if isinstance(sub_state, dict):
+            sub_state["conversation"] = conv
+    for key in ("asked", "answers", "pending", "pending_ack", "seen_ids"):
+        if not isinstance(conv.get(key), list):
+            conv[key] = []
+    if not isinstance(conv.get("facts"), dict):
+        conv["facts"] = {}
+    return conv
+
+
+def conversation_facts(sub_state):
+    """What the subscriber told Lucy in answer to her general questions: {key: answer}."""
+    return dict(conversation_state(sub_state)["facts"]) if isinstance(sub_state, dict) else {}
+
+
+def master_cv_path(sub_cfg, root=ROOT):
+    """The master CV file this run may update: `cv_file` resolved under the run's own folder.
+    None for an inline `cv_text`, a missing file, or a file outside that folder (the fallback
+    to the installation folder that `load_subscriber_cv` allows is read-only)."""
+    cv_rel = (sub_cfg or {}).get("cv_file")
+    if not cv_rel or (sub_cfg or {}).get("cv_text"):
+        return None
+    base_real = os.path.realpath(str(root))
+    cand_real = os.path.realpath(os.path.join(base_real, str(cv_rel)))
+    if not cand_real.startswith(base_real + os.sep) or not os.path.isfile(cand_real):
+        return None
+    return Path(cand_real)
+
+
+def _role_question(kind, role, question, why, apply):
+    return {
+        "id": f"{kind}:{_feedback_tag((role.get('company') or '') + '|' + (role.get('role') or ''), 12)}",
+        "kind": kind, "role": role.get("role") or "", "company": role.get("company") or "",
+        "question": question, "why": why, "apply": apply,
+    }
+
+
+def question_candidates(profile, facts=None, cv_editable=True):
+    """Every question Lucy could ask about this master CV, most important first: what parsers
+    need (dates, a phone, languages), then what recruiters weigh (a number, a second line),
+    then the general ones. Role questions need a master CV file she can update."""
+    facts = facts or {}
+    roles = list(profile.get("experience") or []) if cv_editable else []
+    out = []
+    for role in roles[:8]:
+        if not role.get("dates"):
+            out.append(_role_question(
+                "dates", role,
+                f"Your role as {role['role']} at {role['company']} has no dates in the CV I hold. When did it start and end? "
+                "Month and year are enough, for example March 2019 to June 2021.",
+                "Applicant systems drop a role without dates or merge it into the one above.", "dates",
+            ))
+    if cv_editable and not _PHONE_RE.search(profile.get("contact_line") or ""):
+        out.append({"id": "contact:phone", "kind": "contact", "role": "", "company": "",
+                    "question": "I have no phone number for you. Which number should recruiters see on your CV, with the country code?",
+                    "why": "Most applicant systems expect a phone number next to the email.", "apply": "phone"})
+    if cv_editable and not profile.get("languages"):
+        out.append({"id": "languages", "kind": "languages", "role": "", "company": "",
+                    "question": "Which languages do you speak, and at what level? For example: Spanish native, English fluent, Portuguese basic.",
+                    "why": "Languages are a filter in many Jalisco and remote postings.", "apply": "languages"})
+    for role in roles[:3]:
+        bullets = role.get("bullets") or []
+        if bullets and not any(re.search(r"\d", b) for b in bullets):
+            out.append(_role_question(
+                "metric", role,
+                f"Your {role['role']} role at {role['company']} has no number in it yet. What is one figure that shows what you "
+                "achieved there: a percentage, an amount, a team size, a volume, a cycle time?",
+                "A measured result is what a recruiter remembers and what a screen ranks.", "bullet",
+            ))
+    for role in roles[:3]:
+        if len(role.get("bullets") or []) <= 1:
+            out.append(_role_question(
+                "thin", role,
+                f"Your {role['role']} role at {role['company']} has a single line. Tell me two more things you delivered there, "
+                "in your own words; I will shape them into the CV.",
+                "Two or three concrete deliveries make a role credible.", "merge",
+            ))
+    if cv_editable and profile.get("summary") and not re.search(r"\d{1,2}\+?\s*(?:years|años|anos)", profile.get("summary", ""), re.I):
+        out.append({"id": "summary_years", "kind": "summary", "role": "", "company": "",
+                    "question": "How many years of experience should I state in the first line of your summary?",
+                    "why": "Years of experience is the first filter many recruiters apply.", "apply": "merge"})
+    for key, question, why in GENERAL_QUESTIONS:
+        if key not in facts:
+            out.append({"id": f"general:{key}", "kind": "general", "role": "", "company": "",
+                        "question": question, "why": why, "apply": "fact"})
+    return out
+
+
+def _days_since(iso_day, today):
+    try:
+        return (today - date.fromisoformat(str(iso_day)[:10])).days
+    except (TypeError, ValueError):
+        return 10_000
+
+
+def next_question(sub_state, profile, today, cv_editable=True, propose=None):
+    """Today's question for this subscriber as (question, is_reminder), or (None, False).
+
+    Pure: nothing is recorded here (see `record_question_asked`, called once the briefing was
+    sent). An open question blocks new ones for five days, is shown once more as a reminder,
+    then rests for good. Parser-critical questions are asked as soon as they are known; the
+    others keep three days between them. `propose()` may return a Gemini-written question;
+    it is consulted at most every two weeks, before the generic ones."""
+    conv = conversation_state(sub_state)
+    asked = [q for q in conv["asked"] if isinstance(q, dict) and q.get("id")]
+    answered = {a.get("id") for a in conv["answers"] if isinstance(a, dict)}
+    for q in sorted(asked, key=lambda q: str(q.get("asked_on") or ""), reverse=True):
+        if q["id"] in answered or int(q.get("times") or 1) >= 2:
+            continue
+        if _days_since(q.get("asked_on"), today) < ASK_REMINDER_AFTER_DAYS:
+            return None, False
+        return q, True
+    days_since_last = min([_days_since(q.get("asked_on"), today) for q in asked] + [10_000])
+    seen = {q["id"] for q in asked} | answered
+    eligible = [c for c in question_candidates(profile, conv["facts"], cv_editable) if c["id"] not in seen]
+    critical = [c for c in eligible if c["kind"] in ASK_CRITICAL_KINDS]
+    if critical:
+        return critical[0], False
+    if days_since_last < ASK_MIN_GAP_DAYS:
+        return None, False
+    gemini_days = min([_days_since(q.get("asked_on"), today) for q in asked if q.get("kind") == "gemini"] + [10_000])
+    if propose is not None and cv_editable and gemini_days >= ASK_GEMINI_EVERY_DAYS:
+        proposed = propose()
+        if proposed and proposed.get("id") not in seen:
+            return proposed, False
+    depth = [c for c in eligible if c["kind"] in ("metric", "thin")]
+    general = [c for c in eligible if c["kind"] == "general"]
+    summary = [c for c in eligible if c["kind"] == "summary"]
+    ordered = (depth + general) if len(asked) % 2 == 0 else (general + depth)   # alternate, so it reads as a conversation
+    ordered += summary
+    return (ordered[0], False) if ordered else (None, False)
+
+
+def record_question_asked(sub_state, question, today, is_reminder=False):
+    """Remember that today's briefing carried `question` (or its reminder)."""
+    conv = conversation_state(sub_state)
+    if is_reminder:
+        for q in conv["asked"]:
+            if isinstance(q, dict) and q.get("id") == question.get("id"):
+                q["times"] = int(q.get("times") or 1) + 1
+                q["reminded_on"] = today.isoformat()
+        return
+    conv["asked"].append({**{k: question.get(k, "") for k in ("id", "kind", "role", "company", "question", "why", "apply")},
+                          "asked_on": today.isoformat(), "times": 1})
+    del conv["asked"][:-ASK_MAX_RECORDS]
+
+
+def build_ask_reference(sub_id, question_id, signing_key):
+    """Signed reference for one (subscriber, question) pair; exposes neither."""
+    signature = hmac.new(signing_key, f"ask-v1|{sub_id}|{question_id}".encode("utf-8"), hashlib.sha256).hexdigest()[:20]
+    return f"{ASK_MARKER} v1-{_feedback_tag(sub_id, 10)}-{_feedback_tag(question_id, 12)}-{signature}"
+
+
+def build_ask_mailto(to_addr, sub_id, question, signing_key=None):
+    """`mailto:` link that opens a pre-filled answer to Lucy's question, or '' when no answer
+    can be received (no signing key, no subscriber id, no plain address)."""
+    signing_key = feedback_signing_key() if signing_key is None else signing_key
+    to_addr = str(to_addr or "").strip()
+    if not signing_key or not sub_id or not question or not question.get("id") or not _EMAIL_ADDRESS_RE.fullmatch(to_addr):
+        return ""
+    about = sanitize_ats_text(question.get("company") or question.get("role") or "your CV")[:60]
+    subject = f"Answer for Lucy: {about} [{build_ask_reference(sub_id, question['id'], signing_key)}]"
+    body = f"Lucy asked: {sanitize_ats_text(question.get('question') or '')}\n\n{ASK_ANSWER_PROMPT} \n\n{ASK_SEND_HINT}\n"
+    query = "subject=" + parse.quote(subject, safe="") + "&body=" + parse.quote(body, safe="")
+    return "mailto:" + parse.quote(to_addr, safe="@") + "?" + query
+
+
+def answer_text(body_text):
+    """The candidate's answer out of a reply: what follows 'Your answer:' (or, when they wrote a
+    fresh mail, the text before any quoted part), cut at the hint, quoted replies and
+    signatures, cleaned of characters applicant systems reject."""
+    text = str(body_text or "").replace("\r\n", "\n")
+    start = text.find(ASK_ANSWER_PROMPT)
+    remainder = text[start + len(ASK_ANSWER_PROMPT):] if start >= 0 else text
+    remainder = remainder[:6000]
+    end = _ASK_SENTENCE_END_RE.search(remainder)
+    if end:
+        remainder = remainder[:end.start()]
+    cleaned = sanitize_ats_text(re.sub(r"[ \t]+", " ", remainder)).strip()
+    return cleaned[:ASK_MAX_ANSWER_CHARS]
+
+
+def parse_date_range(text):
+    """'March 2019 to June 2021', '2016-2017', 'Jan 2020 – present' -> 'March 2019 – June 2021'
+    in the master CV's own shape, or '' when no range can be read."""
+    m = _DATE_RANGE_RE.search(str(text or ""))
+    if not m:
+        return ""
+    def _point(raw):
+        raw = raw.strip()
+        if raw.lower() in ("present", "current", "today", "now", "actualidad", "presente"):
+            return "Present"
+        parts = raw.split()
+        if len(parts) == 2:
+            return f"{parts[0].rstrip('.').capitalize()} {parts[1]}"
+        return parts[-1]
+    return f"{_point(m.group(1))} – {_point(m.group(2))}"
+
+
+# --- editing the master CV (Markdown) ------------------------------------------------------
+
+def _role_block(lines, role, company):
+    """(role_line_index, end_index) of a role inside its employer block, or None. `end_index`
+    is the first line of the next role, employer or section."""
+    company_norm, role_norm = norm(company), norm(role)
+    in_company = False
+    for i, raw in enumerate(lines):
+        s = raw.strip()
+        if s.startswith("## "):
+            in_company = False
+        elif s.startswith("### "):
+            in_company = norm(_md_plain(s[4:].split("|")[0])) == company_norm
+        elif in_company and s.startswith("**") and norm(_md_plain(s.split("|")[0])) == role_norm:
+            end = i + 1
+            while end < len(lines) and not lines[end].strip().startswith(("## ", "### ", "**")):
+                end += 1
+            return i, end
+    return None
+
+
+def set_role_dates(text, role, company, dates):
+    lines = text.split("\n")
+    found = _role_block(lines, role, company)
+    if not found:
+        return ""
+    i, _ = found
+    head = lines[i].split("|")[0].rstrip()
+    lines[i] = f"{head} | {dates}"
+    return "\n".join(lines)
+
+
+def append_role_bullets(text, role, company, bullets):
+    """Add `- **Label:** text` lines (from 'Label: text' strings) at the end of the role."""
+    lines = text.split("\n")
+    found = _role_block(lines, role, company)
+    if not found or not bullets:
+        return ""
+    _, end = found
+    insert_at = end
+    while insert_at > 0 and not lines[insert_at - 1].strip():
+        insert_at -= 1
+    new_lines = []
+    for bullet in bullets:
+        label, rest = split_bullet_label(bullet)
+        new_lines.append(f"- **{label}:** {rest}" if label else f"- {bullet.strip()}")
+    return "\n".join(lines[:insert_at] + new_lines + lines[insert_at:])
+
+
+def add_contact_detail(text, detail):
+    """Append `| detail` to the contact line (the first text line under '# NAME')."""
+    lines = text.split("\n")
+    for i, raw in enumerate(lines):
+        if raw.strip().startswith("# "):
+            for j in range(i + 1, min(i + 4, len(lines))):
+                if lines[j].strip() and not lines[j].strip().startswith("#"):
+                    lines[j] = lines[j].rstrip() + f" | {detail}"
+                    return "\n".join(lines)
+    return ""
+
+
+def add_languages(text, answer):
+    """A '## LANGUAGES' section (or one more line in the existing one) from a plain answer."""
+    items = [p.strip(" .") for p in re.split(r"[,;]|\s+and\s+|\s+y\s+", answer) if p.strip(" .")]
+    if not items:
+        return ""
+    line = "- " + " | ".join(items)
+    lines = text.rstrip("\n").split("\n")
+    for i, raw in enumerate(lines):
+        if raw.strip().upper().startswith("## ") and "LANGUAGE" in raw.upper():
+            end = i + 1
+            while end < len(lines) and not lines[end].strip().startswith("## "):
+                end += 1
+            return "\n".join(lines[:end] + [line] + lines[end:]) + "\n"
+    return "\n".join(lines) + "\n\n## LANGUAGES\n" + line + "\n"
+
+
+def set_summary(text, new_summary):
+    lines = text.split("\n")
+    for i, raw in enumerate(lines):
+        if raw.strip().startswith("## ") and any(k in raw.upper() for k in ("SUMMARY", "PROFILE", "ABOUT")):
+            end = i + 1
+            while end < len(lines) and not lines[end].strip().startswith("## "):
+                end += 1
+            body = [new_summary.strip(), ""]
+            return "\n".join(lines[:i + 1] + body + lines[end:])
+    return ""
+
+
+def master_cv_update_ok(old_text, new_text):
+    """A rewrite is accepted only when it still parses as the same person with at least the
+    same roles, carries no character applicant systems reject, and lost nothing."""
+    if not new_text or len(new_text) < len(old_text) - 20 or ATS_ILLEGAL_CHARS_RE.search(new_text):
+        return False
+    before, after = parse_master_cv(old_text), parse_master_cv(new_text)
+    return (after["full_name"] == before["full_name"] and len(after["experience"]) >= len(before["experience"])
+            and sum(len(r["bullets"]) for r in after["experience"]) >= sum(len(r["bullets"]) for r in before["experience"]))
+
+
+def _write_master_cv(cv_path, new_text, root):
+    cv_path.write_text(new_text, encoding="utf-8")
+    manifest = Path(root) / "out" / CV_UPDATES_MANIFEST
+    manifest.parent.mkdir(parents=True, exist_ok=True)
+    rel = os.path.relpath(str(cv_path), os.path.realpath(str(root)))
+    existing = manifest.read_text(encoding="utf-8").splitlines() if manifest.exists() else []
+    if rel not in existing:
+        manifest.write_text("\n".join(existing + [rel]) + "\n", encoding="utf-8")
+
+
+def apply_answer(root, sub_cfg, question, answer, merge=None):
+    """Put one answer where it belongs. Returns (status, summary): status is 'cv' (the master
+    CV was rewritten), 'facts' (a preference), 'pending' (needs Gemini, which is not available
+    now) or 'discarded' (unusable; the summary says why, in Lucy's voice)."""
+    kind, how = question.get("kind"), question.get("apply")
+    role, company = question.get("role") or "", question.get("company") or ""
+    answer = str(answer or "").strip()
+    if len(answer) < 2:
+        return "discarded", "your reply arrived empty; send it again when you have a minute."
+    if how == "fact":
+        return "facts", f"noted: {answer[:140]}"
+    cv_path = master_cv_path(sub_cfg, root)
+    if cv_path is None:
+        return "discarded", "I could not find a master CV file of yours to update."
+    text = cv_path.read_text(encoding="utf-8")
+    new_text, summary = "", ""
+    if how == "dates":
+        dates = parse_date_range(answer)
+        if not dates:
+            return "discarded", f"I could not read the dates for {role} at {company}; could you send them as 'March 2019 to June 2021'?"
+        new_text, summary = set_role_dates(text, role, company, dates), f"{role} at {company} now shows {dates}."
+    elif how == "phone":
+        phone = _PHONE_RE.search(answer)
+        if not phone:
+            return "discarded", "I could not find a phone number in your reply."
+        new_text, summary = add_contact_detail(text, phone.group(0).strip()), f"your phone number {phone.group(0).strip()} is on your CV."
+    elif how == "languages":
+        new_text, summary = add_languages(text, answer), f"languages added to your CV: {answer[:100]}."
+    elif how in ("bullet", "merge"):
+        merged = merge(text, question, answer) if merge is not None else None
+        if not merged and how == "bullet" and re.search(r"\d", answer):
+            new_text = append_role_bullets(text, role, company, [f"Key result: {answer[:300].rstrip('.')}."])
+            summary = f"a measured result is now under {role} at {company}."
+        elif not merged:
+            return "pending", ""
+        elif kind == "summary":
+            new_text, summary = set_summary(text, merged.get("summary") or ""), "your summary now states your years of experience."
+        else:
+            new_text = append_role_bullets(text, role, company, merged.get("bullets") or [])
+            summary = f"{len(merged.get('bullets') or [])} new line(s) under {role} at {company}, built from your answer."
+    else:
+        return "discarded", "I did not know where to put that answer."
+    if not new_text or not master_cv_update_ok(text, new_text):
+        return "discarded", f"I could not fit that into your CV safely; the {role or 'section'} stays as it was."
+    _write_master_cv(cv_path, new_text, root)
+    return "cv", summary
+
+
+def _numbers_ok(new_texts, allowed_sources):
+    allowed = set()
+    for src in allowed_sources:
+        allowed |= _numbers_in(src)
+    return all(_numbers_in(t) <= allowed for t in new_texts)
+
+
+def merge_answer_with_gemini(cv_text, question, answer, api_key=None, model=None):
+    """Ask Gemini to turn an answer into new bullets for its role (or a rewritten summary);
+    returns the validated dict or None. Numbers may only come from the answer and the role's
+    own bullets; characters that portals reject are refused."""
+    api_key = api_key or os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    profile = parse_master_cv(cv_text)
+    role = next((r for r in profile["experience"] if r.get("role") == question.get("role") and r.get("company") == question.get("company")), None)
+    is_summary = question.get("kind") == "summary"
+    if role is None and not is_summary:
+        return None
+    current = profile.get("summary", "") if is_summary else "\n".join(f"- {b}" for b in role.get("bullets") or [])
+    prompt = (
+        f"{'SUMMARY' if is_summary else 'ROLE'}: {'(the professional summary)' if is_summary else question.get('role') + ' at ' + question.get('company')}\n"
+        f"CURRENT TEXT:\n{current}\n\nQUESTION I ASKED: {question.get('question')}\n\nCANDIDATE'S ANSWER: {answer}\n"
+    )
+    model = model or (os.environ.get("GEMINI_MODEL") or "").strip() or DEFAULT_LLM_MODEL
+    try:
+        parsed = _invoke_gemini_json(
+            prompt, system_text=LLM_MERGE_SYSTEM_PROMPT, model=model, api_key=api_key, temperature=0.2,
+            max_output_tokens=2048, timeout=45, retries=1,
+            validator=lambda p: isinstance(p, dict) and (isinstance(p.get("bullets"), list) or isinstance(p.get("summary"), str)),
+        )
+    except Exception as e:
+        gha_annotate("warning", f"Gemini could not merge an answer ({type(e).__name__}: {e}); it stays pending.")
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    if is_summary:
+        summary = sanitize_ats_text(str(parsed.get("summary") or ""))[:1200].strip()
+        if not summary or not _numbers_in(current) <= _numbers_in(summary) or not _numbers_ok([summary], [current, answer]):
+            return None
+        return {"summary": summary}
+    bullets = []
+    for raw in parsed.get("bullets") or []:
+        clean = sanitize_ats_text(str(raw))[:320].strip()
+        if clean and clean not in (role.get("bullets") or []):
+            bullets.append(clean)
+    bullets = bullets[:3]
+    if not bullets or not _numbers_ok(bullets, [current, answer]):
+        return None
+    return {"bullets": bullets}
+
+
+def propose_question_with_gemini(profile, sub_cfg, conv, api_key=None, model=None):
+    """One question of Lucy's own about this CV, written by Gemini and checked: it must name a
+    role or employer that exists, be short and clean, and not resemble a question already
+    asked. Returns a question dict (kind 'gemini') or None."""
+    api_key = api_key or os.environ.get("GEMINI_API_KEY")
+    roles = profile.get("experience") or []
+    if not api_key or not roles:
+        return None
+    asked_texts = [str(q.get("question") or "") for q in conv.get("asked", []) if isinstance(q, dict)]
+    facts = "\n".join(f"Role {i}: {r.get('role')} at {r.get('company')} ({r.get('dates') or 'no dates'})\n  " + "\n  ".join(r.get("bullets") or [])
+                      for i, r in enumerate(roles[:6], start=1))
+    prompt = (
+        f"CAREER GOAL: {sub_cfg.get('career_goal') or 'a step up in the same domain'}\n\n"
+        f"MASTER CV\nSummary: {profile.get('summary', '')}\nSkills: {', '.join(_master_skills(profile))}\n{facts}\n\n"
+        "QUESTIONS ALREADY ASKED (never repeat): " + (" | ".join(asked_texts[-12:]) or "(none)") + "\n"
+    )
+    model = model or (os.environ.get("GEMINI_MODEL") or "").strip() or DEFAULT_LLM_MODEL
+    try:
+        parsed = _invoke_gemini_json(
+            prompt, system_text=LLM_ASK_SYSTEM_PROMPT, model=model, api_key=api_key, temperature=0.7,
+            max_output_tokens=1024, timeout=45, retries=1,
+            validator=lambda p: isinstance(p, dict) and isinstance(p.get("question"), str),
+        )
+    except Exception as e:
+        gha_annotate("warning", f"Gemini could not propose a question ({type(e).__name__}: {e}).")
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    question = sanitize_ats_text(str(parsed.get("question") or "")).strip()
+    if not 20 <= len(question) <= 240 or "?" not in question:
+        return None
+    target = next((r for r in roles if r.get("role") and r.get("company") and (
+        (norm(r["role"]) == norm(str(parsed.get("role") or "")) and norm(r["company"]) == norm(str(parsed.get("company") or "")))
+        or norm(r["company"]) in norm(question))), None)
+    if target is None:
+        return None
+    words = {w for w in norm(question).split() if len(w) >= 4}
+    for old in asked_texts:
+        old_words = {w for w in norm(old).split() if len(w) >= 4}
+        if words and old_words and len(words & old_words) / min(len(words), len(old_words)) >= 0.5:
+            return None
+    return {
+        "id": f"gemini:{_feedback_tag(question, 12)}", "kind": "gemini", "role": target["role"], "company": target["company"],
+        "question": question, "why": sanitize_ats_text(str(parsed.get("why") or ""))[:160], "apply": "merge",
+    }
+
+
+def ingest_answers(state, subscribers, messages, today, root=ROOT, merge=None):
+    """Turn answer-emails into CV updates and preferences; returns counters for the run log.
+
+    `messages` are dicts with `id`, `subject` and `body`. An answer is accepted only when the
+    signed reference verifies for a known subscriber and a question she really asked them.
+    Idempotent: message ids are remembered. `merge(cv_text, question, answer)` is the Gemini
+    merge for answers that need writing; without it such answers wait in `pending`."""
+    stats = {"received": 0, "cv": 0, "facts": 0, "pending": 0, "discarded": 0, "duplicate": 0, "invalid": 0, "unknown": 0}
+    signing_key = feedback_signing_key()
+    if not signing_key or not messages:
+        return stats
+    sub_states = state.get("subscribers") if isinstance(state.get("subscribers"), dict) else {}
+    subs_by_tag = {_feedback_tag(sub["id"], 10): sub for sub in subscribers}
+    for message in messages:
+        subject = str(message.get("subject") or "")
+        reference = ASK_REF_RE.search(subject)
+        if not reference:
+            stats["invalid"] += 1
+            continue
+        sub_tag, q_tag, signature = reference.groups()
+        sub_cfg = subs_by_tag.get(sub_tag)
+        sub_state = sub_states.get(sub_cfg["id"]) if sub_cfg else None
+        if not isinstance(sub_state, dict):
+            stats["unknown"] += 1
+            continue
+        conv = conversation_state(sub_state)
+        question = next((q for q in conv["asked"] if isinstance(q, dict) and _feedback_tag(q.get("id"), 12) == q_tag), None)
+        if question is None:
+            stats["unknown"] += 1
+            continue
+        expected = build_ask_reference(sub_cfg["id"], question["id"], signing_key).rsplit("-", 1)[-1]
+        if not hmac.compare_digest(signature, expected):
+            stats["invalid"] += 1
+            continue
+        body = str(message.get("body") or "")
+        message_id = str(message.get("id") or "").strip() or _feedback_tag(subject + "\n" + body, 32)
+        if message_id in conv["seen_ids"]:
+            stats["duplicate"] += 1
+            continue
+        conv["seen_ids"].append(message_id)
+        del conv["seen_ids"][:-ASK_MAX_SEEN_IDS]
+        stats["received"] += 1
+        answer = answer_text(body)
+        status, summary = apply_answer(root, sub_cfg, question, answer, merge)
+        _record_answer(conv, sub_state, question, answer, status, summary, today)
+        stats[status] += 1
+    return stats
+
+
+def _record_answer(conv, sub_state, question, answer, status, summary, today):
+    if status == "facts":
+        key = str(question.get("id") or "").split(":", 1)[-1]
+        conv["facts"][key] = answer[:300]
+    if status == "pending":
+        conv["pending"].append({"id": question["id"], "answer": answer, "received_on": today.isoformat(), "question": question})
+        del conv["pending"][:-20]
+        conv["pending_ack"].append(f"your answer about {question.get('company') or question.get('role') or 'your CV'} is noted; I will work it into your CV as soon as my writing hand (the AI) is back.")
+    else:
+        conv["pending_ack"].append(summary)
+    if status != "discarded":
+        conv["answers"].append({"id": question["id"], "kind": question.get("kind"), "answered_on": today.isoformat(),
+                                "answer": answer[:300], "applied": status, "summary": summary})
+        del conv["answers"][:-ASK_MAX_RECORDS]
+
+
+def retry_pending_answers(state, subscribers, today, root=ROOT, merge=None):
+    """Try again, with Gemini available, the answers that waited for it. Returns how many were applied."""
+    if merge is None:
+        return 0
+    applied = 0
+    sub_states = state.get("subscribers") if isinstance(state.get("subscribers"), dict) else {}
+    for sub_cfg in subscribers:
+        sub_state = sub_states.get(sub_cfg["id"])
+        if not isinstance(sub_state, dict):
+            continue
+        conv = conversation_state(sub_state)
+        still = []
+        for item in conv["pending"]:
+            status, summary = apply_answer(root, sub_cfg, item.get("question") or {}, item.get("answer"), merge)
+            if status == "pending":
+                still.append(item)
+                continue
+            if status == "cv":
+                applied += 1
+            conv["pending_ack"].append(summary)
+            for a in conv["answers"]:
+                if a.get("id") == item.get("id") and a.get("applied") == "pending":
+                    a["applied"], a["summary"] = status, summary
+        conv["pending"] = still
+    return applied
+
+
+def pending_answer_acknowledgements(sub_state):
+    """What Lucy should thank the subscriber for in the next briefing (set by ingestion)."""
+    return [str(x) for x in conversation_state(sub_state)["pending_ack"] if str(x).strip()] if isinstance(sub_state, dict) else []
+
+
+def acknowledge_answers(sub_state):
+    if isinstance(sub_state, dict):
+        conversation_state(sub_state)["pending_ack"] = []
+
+
+def conversation_memory(sub_state, limit=4):
+    """Short lines for Lucy's note prompt: what the candidate told her, newest first."""
+    if not isinstance(sub_state, dict):
+        return []
+    conv = conversation_state(sub_state)
+    lines = []
+    for key, value in list(conv["facts"].items())[-limit:]:
+        label = dict((k, k.replace("_", " ")) for k, _q, _w in GENERAL_QUESTIONS).get(key, key)
+        lines.append(f"{label}: {str(value)[:140]}")
+    for a in reversed(conv["answers"][-limit:]):
+        if a.get("kind") != "general" and a.get("summary"):
+            lines.append(f"on {a.get('answered_on')}: {str(a['summary'])[:140]}")
+    return lines[:limit]
+
+
+def _preferences_block(facts):
+    """Prompt section with the candidate's own answers to Lucy's general questions ('' when none)."""
+    labels = {k: q for k, q, _w in GENERAL_QUESTIONS}
+    lines = [f"- {labels.get(k, k)} -> {sanitize_ats_text(str(v))[:200]}" for k, v in (facts or {}).items() if str(v).strip()]
+    if not lines:
+        return ""
+    return "CANDIDATE PREFERENCES (their own answers to Lucy's questions; respect them when judging fit):\n" + "\n".join(lines) + "\n\n"
 
 
 # --------------------------------------------------------------------------
@@ -5119,6 +6233,33 @@ def _email_button(label_html, href_esc, primary=True):
     )
 
 
+def _sentence_case(text):
+    text = str(text or "").strip()
+    return (text[:1].upper() + text[1:]) if text else ""
+
+
+def _render_question_card_html(question, ask_url, is_reminder=False):
+    """Lucy's question of the day as one card with a reply button. `ask_url` is the signed
+    mailto link; the card is not rendered without one."""
+    if not question or not ask_url:
+        return ""
+    eyebrow = "Still open &middot; a question from Lucy" if is_reminder else "A question from Lucy"
+    why = (
+        f'<div style="margin:8px 0 0;font-size:12.5px;line-height:1.55;color:{EMAIL_MUTE};">'
+        f'<span style="font-weight:700;color:{EMAIL_BODY};">Why I ask:</span> {email_text(question["why"])}</div>'
+        if question.get("why") else ""
+    )
+    inner = (
+        f'<div style="{EMAIL_LABEL}color:{EMAIL_GREEN};">&#128172; {eyebrow}</div>'
+        f'<div style="margin:6px 0 0;font-size:15px;line-height:1.55;font-weight:700;color:{EMAIL_INK};">{email_text(question["question"])}</div>'
+        f"{why}"
+        f'<div style="margin:8px 0 0;font-size:12px;line-height:1.5;color:{EMAIL_MUTE};">Reply in your own words; one or two sentences are plenty. '
+        "I read it on my next run and update your CV myself.</div>"
+        f'<div style="margin:4px 0 0;">{_email_button("Answer Lucy &rarr;", html.escape(ask_url, quote=True), primary=True)}</div>'
+    )
+    return email_section("Lucy asks", email_card(inner, accent=False), strong=False)
+
+
 def _render_job_card_html(j, today, like_url=""):
     """Render one role as an email-safe card (an `email_card` row): badges (career upgrade, hot,
     match score, CV attached), the linked title, employer and place, the step-up reason, one
@@ -5268,6 +6409,23 @@ def build_email_message(
     # Ensure every job has career-upgrade classification
     classify_career_upgrades(jobs_to_send, sub_cfg, root=root)
 
+    # Lucy's question of the day (one at most) and the thank-you for answers already applied.
+    questions_enabled = bool(sub_cfg.get("id")) and bool(sub_cfg.get("lucy_questions", True)) and bool(master_cv)
+    ask_key = signing_key or (feedback_signing_key() if questions_enabled else b"")
+    question, question_is_reminder, ask_url = None, False, ""
+    if questions_enabled and ask_key:
+        profile = parse_master_cv(master_cv, sub_name, recipient)
+        cv_editable = master_cv_path(sub_cfg, root) is not None
+        propose = None
+        if ai_review_on and cv_editable:
+            propose = lambda: propose_question_with_gemini(profile, sub_cfg, conversation_state(sub_state))  # noqa: E731
+        question, question_is_reminder = next_question(sub_state, profile, today, cv_editable=cv_editable, propose=propose)
+        if question:
+            ask_url = build_ask_mailto(sender_email, sub_cfg["id"], question, ask_key)
+            if not ask_url:
+                question = None
+    answer_acks = pending_answer_acknowledgements(sub_state)
+
     # Sort: Career Upgrade Moves first, then highest match score, HOT (0-2d), newest, company
     enriched = []
     for j in jobs_to_send:
@@ -5310,7 +6468,7 @@ def build_email_message(
         is_quiet_spotlight=is_quiet_spotlight, root=root,
         quiet_day=quiet_day, active_count=int(all_jobs_count or 0),
         ai_rejected_count=ai_rejected_count, held_count=held_count,
-        likes_available=bool(like_urls), liked=recent_likes,
+        likes_available=bool(like_urls), liked=recent_likes, told=conversation_memory(sub_state),
     )
     # The email shows two things from the pack: the inspiration (headline + message) and the
     # 60-second play. The note's title labels the card; the spark feeds the subject.
@@ -5397,6 +6555,11 @@ def build_email_message(
         if liked
         else ""
     )
+    answer_ack_note = (
+        "Thank you for answering me: " + " ".join(_sentence_case(a) for a in answer_acks[:3])
+        if answer_acks
+        else ""
+    )
     fit_claim = (
         "AI-validated career & CV fit"
         if ai_review_on
@@ -5471,9 +6634,14 @@ def build_email_message(
         if like_urls.get(j.get("key")):
             txt_lines.append(f"  Like this role: {like_urls[j.get('key')]}")
         txt_lines.append("")
-    for note in (held_note, overflow_note, like_ack_note):
+    for note in (held_note, overflow_note, like_ack_note, answer_ack_note):
         if note:
             txt_lines.extend([note, ""])
+    if question:
+        txt_lines.append(("Still open, a question from Lucy: " if question_is_reminder else "A question from Lucy: ") + question["question"])
+        if question.get("why"):
+            txt_lines.append(f"  Why I ask: {question['why']}")
+        txt_lines.extend([f"  Answer by email: {ask_url}", ""])
     txt_lines.append(radar_footer)
     msg.set_content("\n".join(txt_lines))
 
@@ -5528,6 +6696,10 @@ def build_email_message(
         blocks.append(email_note(email_text(overflow_note), "neutral"))
     if like_ack_note:
         blocks.append(email_note("&#9829; " + email_text(like_ack_note), "good"))
+    if answer_ack_note:
+        blocks.append(email_note("&#10003; " + email_text(answer_ack_note), "good"))
+    if question:
+        blocks.append(_render_question_card_html(question, ask_url, question_is_reminder))
 
     preheader_core = f"{subject_spark} — " if subject_spark else ""
     preheader_esc = html.escape(f"{preheader_core}{insider_headline}: {insider_message}")
@@ -5585,6 +6757,8 @@ def build_email_message(
             subtype=subtype,
             filename=filename,
         )
+    pack["question"] = question
+    pack["question_is_reminder"] = question_is_reminder
     if return_meta:
         return msg, rel_ctx, pack
     return msg
@@ -5614,6 +6788,8 @@ def _format_cv_markdown_preview(cv_data):
             if b:
                 lines.append(f"- {b}")
         lines.append("")
+    if cv_data.get("earlier"):
+        lines.append("**Earlier experience:** " + " · ".join(cv_data["earlier"]))
     return "\n".join(lines).strip()
 
 
@@ -5642,6 +6818,8 @@ def prepare_tailored_cvs(jobs_to_send, sub_cfg, today, root=ROOT):
     if not master_cv:
         print(f"  [{sub_name}] Tailored CV skipped: no master CV found (check cv_file in config.json).")
         return []
+    for note in master_cv_ats_notes(parse_master_cv(master_cv, sub_name, sub_cfg.get("recipient_email", ""))):
+        gha_annotate("notice", f"Master CV of '{sub_id}': {note} (ATS parsers need it; the tailored CV can only carry what the master has.)")
 
     classify_career_upgrades(jobs_to_send, sub_cfg, root=root)
 
@@ -5823,6 +7001,9 @@ def send_email_digest(
 
     commit_relationship_state(sub_state, rel_ctx, pack, jobs_to_send, today)
     acknowledge_likes(sub_state)
+    acknowledge_answers(sub_state)
+    if pack.get("question") and isinstance(sub_state, dict):
+        record_question_asked(sub_state, pack["question"], today, is_reminder=bool(pack.get("question_is_reminder")))
     ai_cvs = sum(1 for j in jobs_to_send if (j.get("llm_analysis") or {}).get("tailor_source") == "gemini")
     fb_cvs = sum(1 for j in jobs_to_send if (j.get("llm_analysis") or {}).get("tailor_source") == "deterministic")
     b_src = pack.get("briefing_source", "vault")
@@ -5938,7 +7119,7 @@ def _email_subscriber(sub_cfg, sub_state, sub_matched, sub_baseline, run):
     def review(jobs):
         return assess_candidate_job_matches(
             jobs, sub_cfg, root=run.root, companies=run.companies, jd_cache=run.jd_cache,
-            liked_roles=likes, breaker=run.gate_breaker,
+            liked_roles=likes, breaker=run.gate_breaker, preferences=conversation_facts(sub_state),
         )
 
     # 1. Queue: never-sent roles, most plausible first, capped to the daily review budget.
@@ -6189,6 +7370,9 @@ def refresh(cfg, companies, root=ROOT, today=None, send_email=True, subscriber_i
     root = Path(root)
     state = load_json(root / "state" / "seen.json", {})
     update_state(jobs, state, today, int(cfg["state_retention_days"]))
+    manifest = root / "out" / CV_UPDATES_MANIFEST      # lists the master CVs this run rewrites; starts empty
+    if manifest.exists():
+        manifest.unlink()
 
     # A board that failed this time keeps its last known roles, marked stale.
     failed_names = {c["name"] for c, _ in failed}
@@ -6205,14 +7389,24 @@ def refresh(cfg, companies, root=ROOT, today=None, send_email=True, subscriber_i
     jobs.sort(key=lambda j: (j["company"].lower(), j["title"].lower()))
     jobs.sort(key=lambda j: j["eff_date"], reverse=True)
 
-    # Learn from "Like this role" emails first, so today's review order and prompts use them.
-    # Feedback is optional: a failure here must never stop the daily email.
+    # Learn from "Like this role" emails and from answers to Lucy's questions first, so today's
+    # review order, prompts and master CVs use them. Both are optional: a failure here must
+    # never stop the daily email.
     like_stats = None
-    if send_email and feedback_fetcher is not None and cfg.get("like_feedback", True):
+    answer_stats = None
+    if send_email and feedback_fetcher is not None and (cfg.get("like_feedback", True) or cfg.get("lucy_questions", True)):
         try:
-            like_stats = ingest_feedback(state, get_subscribers(cfg), feedback_fetcher(today), today)
+            inbox = list(feedback_fetcher(today) or [])
+            subscribers_all = get_subscribers(cfg)
+            if cfg.get("like_feedback", True):
+                like_stats = ingest_feedback(state, subscribers_all, [m for m in inbox if FEEDBACK_MARKER in str(m.get("subject") or "")], today)
+            if cfg.get("lucy_questions", True):
+                merge = merge_answer_with_gemini if (os.environ.get("GEMINI_API_KEY") or "").strip() else None
+                answers = [m for m in inbox if ASK_MARKER in str(m.get("subject") or "")]
+                answer_stats = ingest_answers(state, subscribers_all, answers, today, root=root, merge=merge)
+                answer_stats["retried"] = retry_pending_answers(state, subscribers_all, today, root=root, merge=merge)
         except Exception as e:
-            gha_annotate("warning", f"Like feedback was skipped this run ({type(e).__name__}: {e}).")
+            gha_annotate("warning", f"Mailbox feedback was skipped this run ({type(e).__name__}: {e}).")
 
     # Process per-subscriber filtering, AI match screening, LLM CV tailoring, state updates, and email digests
     ai_stats = {
@@ -6259,6 +7453,12 @@ def refresh(cfg, companies, root=ROOT, today=None, send_email=True, subscriber_i
         )
     if likes_line:
         print(f"Feedback: {likes_line}.")
+    if answer_stats is not None and (answer_stats["received"] or answer_stats.get("retried") or answer_stats["pending"]):
+        print(
+            f"Conversation: {answer_stats['received']} answer(s) received, {answer_stats['cv'] + int(answer_stats.get('retried') or 0)} "
+            f"master CV update(s), {answer_stats['facts']} preference(s) noted, {answer_stats['pending']} waiting for the AI, "
+            f"{answer_stats['discarded']} unusable."
+        )
     print(f"Page: {root / 'docs' / 'index.html'}")
 
     summary = [f"### Jobs Sentinel · {stamp}",
