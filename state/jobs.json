@@ -15,7 +15,8 @@
   "first_seen": "2026-11-28",
   "baseline": false,
   "is_new": true,
-  "eff_date": "2026-11-27"
+  "eff_date": "2026-11-27",
+  "stale": true
  },
  {
   "key": "greenhouse:Toshiba Global Commerce Solutions:5301123007",
@@ -32,7 +33,7 @@
   "discovered_now": false,
   "first_seen": "2026-11-24",
   "baseline": false,
-  "is_new": true,
+  "is_new": false,
   "eff_date": "2026-11-23"
  },
  {
@@ -51,7 +52,8 @@
   "first_seen": "2026-11-14",
   "baseline": false,
   "is_new": false,
-  "eff_date": "2026-11-13"
+  "eff_date": "2026-11-13",
+  "stale": true
  },
  {
   "key": "workday:Flex:WD228976",
@@ -69,7 +71,8 @@
   "first_seen": "2026-11-08",
   "baseline": true,
   "is_new": false,
-  "eff_date": "2026-11-09"
+  "eff_date": "2026-11-09",
+  "stale": true
  },
  {
   "key": "workday:Avnet:JR-023909",
@@ -87,7 +90,8 @@
   "first_seen": "2026-11-08",
   "baseline": true,
   "is_new": false,
-  "eff_date": "2026-11-08"
+  "eff_date": "2026-11-08",
+  "stale": true
  },
  {
   "key": "workday:Citi:26996393",
@@ -105,7 +109,8 @@
   "first_seen": "2026-11-08",
   "baseline": true,
   "is_new": false,
-  "eff_date": "2026-11-08"
+  "eff_date": "2026-11-08",
+  "stale": true
  },
  {
   "key": "workday:Flex:WD229135",
@@ -123,7 +128,8 @@
   "first_seen": "2026-11-08",
   "baseline": true,
   "is_new": false,
-  "eff_date": "2026-11-08"
+  "eff_date": "2026-11-08",
+  "stale": true
  },
  {
   "key": "workday:Flex:WD230884",
@@ -141,7 +147,8 @@
   "first_seen": "2026-11-08",
   "baseline": true,
   "is_new": false,
-  "eff_date": "2026-11-08"
+  "eff_date": "2026-11-08",
+  "stale": true
  },
  {
   "key": "workday:Flex:WD231552",
@@ -159,7 +166,8 @@
   "first_seen": "2026-11-08",
   "baseline": true,
   "is_new": false,
-  "eff_date": "2026-11-08"
+  "eff_date": "2026-11-08",
+  "stale": true
  },
  {
   "key": "oracle_hcm:JPMorgan Chase:210802450",

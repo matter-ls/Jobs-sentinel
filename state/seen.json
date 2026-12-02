@@ -43,7 +43,7 @@
   "ashby:Kueski:e1261953-7bcc-45db-a54e-fc2e0bdfbc89": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-30"
+   "last_seen": "2026-12-02"
   },
   "workday:Citi:26996393": {
    "first_seen": "2026-11-08",
@@ -53,12 +53,12 @@
   "oracle_hcm:JPMorgan Chase:210802450": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-30"
+   "last_seen": "2026-12-02"
   },
   "greenhouse:Flexport:7651413": {
    "first_seen": "2026-11-08",
    "baseline": true,
-   "last_seen": "2026-11-30"
+   "last_seen": "2026-12-02"
   },
   "workday:Flex:WD234211": {
    "first_seen": "2026-11-14",
@@ -68,12 +68,12 @@
   "greenhouse:Paystand:7830346003": {
    "first_seen": "2026-11-17",
    "baseline": false,
-   "last_seen": "2026-11-30"
+   "last_seen": "2026-12-02"
   },
   "greenhouse:Toshiba Global Commerce Solutions:5301123007": {
    "first_seen": "2026-11-24",
    "baseline": false,
-   "last_seen": "2026-11-30"
+   "last_seen": "2026-12-02"
   },
   "workday:Flex:WD235191": {
    "first_seen": "2026-11-28",
@@ -226,7 +226,7 @@
     "ashby:Kueski:e1261953-7bcc-45db-a54e-fc2e0bdfbc89": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Citi:26996393": {
      "first_seen": "2026-11-08",
@@ -236,12 +236,12 @@
     "oracle_hcm:JPMorgan Chase:210802450": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Flexport:7651413": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Flex:WD234211": {
      "first_seen": "2026-11-14",
@@ -251,12 +251,12 @@
     "greenhouse:Paystand:7830346003": {
      "first_seen": "2026-11-17",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Toshiba Global Commerce Solutions:5301123007": {
      "first_seen": "2026-11-24",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Flex:WD235191": {
      "first_seen": "2026-11-28",
@@ -266,13 +266,12 @@
    },
    "initialized": true,
    "relationship": {
-    "edition": 31,
-    "streak_days": 23,
-    "last_briefing_date": "2026-11-30",
+    "edition": 32,
+    "streak_days": 24,
+    "last_briefing_date": "2026-12-02",
     "total_roles_surfaced": 20,
     "total_cvs_tailored": 11,
     "recent_angle_ids": [
-     28,
      29,
      31,
      1,
@@ -301,10 +300,10 @@
      12,
      16,
      18,
-     20
+     20,
+     24
     ],
     "recent_headlines": [
-     "Every Shot Sharpens Your Executive Story.",
      "Silence From Their Machine Is Not a Verdict.",
      "Zero New Roles, One Honest Partner.",
      "A Quiet Board Is Still a Swept Board.",
@@ -333,10 +332,10 @@
      "Your fifteen-year record does not need to rush.",
      "You get to choose what interests you.",
      "No New Doors Today. The Radar Never Blinked.",
-     "Look closely at how employers write their postings."
+     "Look closely at how employers write their postings.",
+     "A clear message brings relief to hiring managers."
     ],
     "recent_story_beats": [
-     "Ed. #20 (2026-11-23): Edition twenty marked a quiet Monday sweep, encouraging Lucas to use unhurried attention across his thirteen open roles.",
      "Ed. #21 (2026-11-23): Edition twenty-one reached sixteen days of momentum, framing the Avnet shared services role as a strategic repetition for Lucas.",
      "Ed. #22 (2026-11-23): Lucy noted the quiet market in briefing twenty-two, emphasizing the inherent value of Lucas’s operational data over vague professional claims.",
      "Ed. #23 (2026-11-24): Edition twenty-three leveraged Lucas's secure Google tenure to examine the Toshiba Global Commerce Solutions director role from pure professional strength.",
@@ -347,14 +346,14 @@
      "Ed. #28 (2026-11-29): Briefing 28 marked a 22-day streak with zero new matches, reminding Lucas of his 15-year record and prompting a follow-up.",
      "Ed. #29 (2026-11-29): Briefing 29 noted 14 open roles on a zero-match Sunday, reminding Lucas of his autonomy and prompting a LinkedIn headline update.",
      "Ed. #30 (2026-11-30): Quiet day: no new roles; Lucy wrote in the 'Read it like a peer' spirit and asked Lucas for the play 'research_block'.",
-     "Ed. #31 (2026-11-30): Lucy delivered briefing thirty-one on a quiet Monday, reminding Lucas to match employer vocabulary and contact an old colleague."
+     "Ed. #31 (2026-11-30): Lucy delivered briefing thirty-one on a quiet Monday, reminding Lucas to match employer vocabulary and contact an old colleague.",
+     "Ed. #32 (2026-12-02): Lucy delivered briefing thirty-two on a quiet Wednesday, marking twenty-four days of momentum and asking Lucas for his ideal role title."
     ],
-    "last_micro_challenge": "Message one former colleague at an employer currently on your radar and ask how that team is hiring this quarter.",
+    "last_micro_challenge": "Please reply directly to this email with one specific role title you would love to see appear on your radar next.",
     "last_spotlight_company": "Toshiba Global Commerce Solutions",
     "last_briefing_source": "gemini",
     "recent_spotlight_keys": [],
     "recent_shape_ids": [
-     5,
      3,
      1,
      0,
@@ -363,10 +362,10 @@
      2,
      3,
      6,
-     5
+     5,
+     7
     ],
     "recent_move_ids": [
-     "research_block",
      "review_cv",
      "reread_cv",
      "clean_pipeline",
@@ -375,7 +374,8 @@
      "follow_up",
      "headline_line",
      "research_block",
-     "one_contact"
+     "one_contact",
+     "tune_radar"
     ],
     "recent_messages": [
      "Lucas, we swept 109 portals overnight and found zero new matches. With 13 open roles already on your board from our 20 briefings, use this quiet Monday hour to move deliberately. Unhurried attention is your edge.",
@@ -389,7 +389,8 @@
      "Lucas, what happens when you give yourself one minute before nine on a Sunday? Over fifteen years at places like AstraZeneca, HPE, and IBM, you built data-driven operations from the ground up. That kind of track record does not rush. We swept 109 portals overnight and found zero new matches today, leaving 14 open roles on your board. Take this calm morning to send a two-line follow-up on the last application you submitted.",
      "14 roles from our earlier briefings remain open, Lucas, even after we swept 109 career portals with zero new matches overnight. You have nothing to prove after 15 years of leading transformation at AstraZeneca, Wizeline, and IBM. These are options, not obligations. Pick the one role from our 22-day streak you would be most curious to hear back from.",
      "Zero never-seen postings matched overnight, Lucas, and that is honest news, not bad news. Every role I have already sent you stays tracked, and the moment a new one drops you will be among the first to read it.",
-     "Lucas, briefing thirty-one brings a quiet market today. No fresh matches arrived overnight, but our fourteen open roles stay ready. Match their actual vocabulary when you write. Your fifteen years of transformation work have their own precise terms. Use them."
+     "Lucas, briefing thirty-one brings a quiet market today. No fresh matches arrived overnight, but our fourteen open roles stay ready. Match their actual vocabulary when you write. Your fifteen years of transformation work have their own precise terms. Use them.",
+     "Lucas, briefing thirty-two marks twenty-four days together with zero new postings overnight. Behind every open role is a tired team waiting for someone who has actually done the work."
     ],
     "recent_plays": [
      "Reply to this email with one specific role title you would love to see on our radar this week.",
@@ -403,13 +404,14 @@
      "Open your email right now and send a two-line follow-up on the last application you submitted.",
      "Spend one minute updating your LinkedIn headline so it names the executive leadership role you want next, not only what you did last.",
      "Pick one employer from an earlier briefing and set a ten-minute block this week to read about its leadership team.",
-     "Message one former colleague at an employer currently on your radar and ask how that team is hiring this quarter."
+     "Message one former colleague at an employer currently on your radar and ask how that team is hiring this quarter.",
+     "Please reply directly to this email with one specific role title you would love to see appear on your radar next."
     ],
     "last_variety": {
-     "lens": "Say it in their words",
-     "shape": "coach",
-     "play": "one_contact",
-     "closest_recent_note": 0.15
+     "lens": "The person on the other side",
+     "shape": "brief",
+     "play": "tune_radar",
+     "closest_recent_note": 0.16
     }
    },
    "rejected_matches": {
@@ -809,12 +811,12 @@
     "greenhouse:Toshiba Global Commerce Solutions:5285456007": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Toshiba Global Commerce Solutions:5277588007": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Wizeline:7614922": {
      "first_seen": "2026-11-08",
@@ -829,7 +831,7 @@
     "greenhouse:Clara:5219531007": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Backbase:8225999": {
      "first_seen": "2026-11-08",
@@ -854,7 +856,7 @@
     "smartrecruiters:Bosch:744000160925391": {
      "first_seen": "2026-11-10",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Flex:WD234045": {
      "first_seen": "2026-11-11",
@@ -879,7 +881,7 @@
     "eightfold:Mercado Libre:45520687": {
      "first_seen": "2026-11-14",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:HP Inc.:3170343": {
      "first_seen": "2026-11-17",
@@ -909,7 +911,7 @@
     "smartrecruiters:Bosch:744000163290369": {
      "first_seen": "2026-11-23",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Jabil:J2472977": {
      "first_seen": "2026-11-24",
@@ -929,7 +931,7 @@
     "smartrecruiters:Bosch:744000163765319": {
      "first_seen": "2026-11-26",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Flex:WD235173": {
      "first_seen": "2026-11-27",
@@ -944,9 +946,9 @@
    },
    "initialized": true,
    "relationship": {
-    "edition": 25,
-    "streak_days": 23,
-    "last_briefing_date": "2026-11-30",
+    "edition": 26,
+    "streak_days": 24,
+    "last_briefing_date": "2026-12-02",
     "total_roles_surfaced": 43,
     "total_cvs_tailored": 20,
     "recent_angle_ids": [
@@ -974,7 +976,8 @@
      0,
      2,
      4,
-     20
+     20,
+     7
     ],
     "recent_headlines": [
      "One Surgical Shot Beats A Year of 'Someday'.",
@@ -1001,10 +1004,10 @@
      "Your ten years of transformation work speak for themselves.",
      "Zero New Roles, One Honest Partner.",
      "Hiring managers know nobody checks every single box.",
-     "Do our change enablement terms match their postings?"
+     "Do our change enablement terms match their postings?",
+     "Patience With a Plan Is Not Waiting."
     ],
     "recent_story_beats": [
-     "Ed. #14 (2026-11-20): Lucy framed 'Write Your Own Promotion Slip' around Jabil (Sr. Project Manager - Finance) and asked Mónica for one 60-second application.",
      "Ed. #15 (2026-11-21): Edition 15 handled a quiet Saturday market by reviewing our 31 open board positions and sharpening Mónica's pipeline posture.",
      "Ed. #16 (2026-11-22): Edition 16 navigated a quiet Sunday market by focusing on the loyalty tax and maintaining our thirty one active board roles.",
      "Ed. #17 (2026-11-23): Review paused: Lucy held 4 new postings for the next run instead of sending unreviewed roles to Mónica; play 'next_role_line'.",
@@ -1015,11 +1018,12 @@
      "Ed. #22 (2026-11-28): Quiet day at edition 22; Lucy used the Proof over adjectives lens and asked Mónica for the one_contact play.",
      "Ed. #23 (2026-11-29): Quiet day: no new roles; Lucy wrote in the 'Interview from strength' spirit and asked Mónica for the play 'research_block'.",
      "Ed. #24 (2026-11-30): Quiet day at edition 24; Lucy used the wish-list lens and asked Mónica for one role title to tune the radar.",
-     "Ed. #25 (2026-11-30): Edition 25 noted a quiet market, using the vocabulary lens to ask Monica to write down her next role sentence."
+     "Ed. #25 (2026-11-30): Edition 25 noted a quiet market, using the vocabulary lens to ask Monica to write down her next role sentence.",
+     "Ed. #26 (2026-12-02): Quiet day: no new roles; Lucy wrote in the 'The CEO of Me, Inc.' spirit and asked Mónica for the play 'reread_cv'."
     ],
-    "last_micro_challenge": "Write one sentence that says what you want your next role to be, and keep it where you will see it tomorrow.",
+    "last_micro_challenge": "Re-open the latest CV I tailored for you, read the summary once, and note one win you want to lead with in interviews.",
     "last_spotlight_company": "HP Inc.",
-    "last_briefing_source": "gemini",
+    "last_briefing_source": "vault",
     "recent_spotlight_keys": [],
     "recent_shape_ids": [
      6,
@@ -1030,7 +1034,8 @@
      5,
      3,
      1,
-     2
+     2,
+     4
     ],
     "recent_move_ids": [
      "next_role_line",
@@ -1041,7 +1046,8 @@
      "one_contact",
      "research_block",
      "tune_radar",
-     "next_role_line"
+     "next_role_line",
+     "reread_cv"
     ],
     "recent_messages": [
      "Mónica, 4 new postings came in overnight and I could not run the fit review that decides what reaches you. Rather than guess, I am holding them. The next run reviews them first, and you will only see the ones that pass.",
@@ -1052,7 +1058,8 @@
      "Mónica, we swept 109 portals last night. Zero new matches today, and 29 earlier roles remain open. Lead with your 10-plus years driving global partner lifecycle transformation across Fortune 500 tech and healthcare. Hiring managers stop on that number. Skip the adjectives. Message one former colleague at a target employer today.",
      "I would rather tell you the truth than invent urgency, Mónica: no never-seen postings matched this morning. The roles already in your hands remain live, and tomorrow's sweep starts the second this email leaves.",
      "Mónica, last night we swept 109 employer portals and found zero new postings, leaving 27 earlier matches open on your board. Over your ten years from Hospital Real San José to leading CX and process innovation at HPE, you never waited to have every box checked before stepping up. Hiring managers write job descriptions as wish lists, knowing they want someone who can do most of the work today and learn the rest.",
-     "Monica, how do we describe our decade of digital transformation without losing our voice in translation? Every employer keeps its own glossary for customer experience and process innovation. Your record at Hewlett Packard Enterprise speaks in clear results of organizational change. While our board is quiet this morning across our 109 swept portals, we keep our focus sharp across our 25 briefings together."
+     "Monica, how do we describe our decade of digital transformation without losing our voice in translation? Every employer keeps its own glossary for customer experience and process innovation. Your record at Hewlett Packard Enterprise speaks in clear results of organizational change. While our board is quiet this morning across our 109 swept portals, we keep our focus sharp across our 25 briefings together.",
+     "A quiet night across 109 portals, Mónica, and that is fine: we are not waiting, we are watching with a plan. The filters know what you want, the streak is live, and the first new role that fits reaches you before most people have had coffee."
     ],
     "recent_plays": [
      "Write one sentence that says what you want your next role to be, and keep it where you will see it tomorrow morning.",
@@ -1063,13 +1070,14 @@
      "Message one former colleague at an employer on your radar and ask how their team is hiring this quarter.",
      "Pick one employer from an earlier briefing and set a ten-minute block this week to read about its leadership team.",
      "Reply to this email with one specific role title you would love to see on your radar this week.",
-     "Write one sentence that says what you want your next role to be, and keep it where you will see it tomorrow."
+     "Write one sentence that says what you want your next role to be, and keep it where you will see it tomorrow.",
+     "Re-open the latest CV I tailored for you, read the summary once, and note one win you want to lead with in interviews."
     ],
     "last_variety": {
-     "lens": "Say it in their words",
-     "shape": "question",
-     "play": "next_role_line",
-     "closest_recent_note": 0.11
+     "lens": "The CEO of Me, Inc.",
+     "shape": "letter",
+     "play": "reread_cv",
+     "closest_recent_note": 0.21
     }
    },
    "rejected_matches": {
@@ -1312,7 +1320,7 @@
     "oracle_hcm:Oracle:349534": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:HP Inc.:3167766": {
      "first_seen": "2026-11-08",
@@ -1347,202 +1355,202 @@
     "lever:Bluelight Consulting:09cb455d-8096-4219-ad46-8b688830dade": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:0c383068-8b0e-4d94-93e2-d0e71b1a5cdf": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:0de59690-6e9a-4b80-aa7b-b505b4955761": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:14e34169-02f3-452c-99db-52e0d3562315": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:14e8bc84-7898-449c-b981-3ddde45436cd": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:27ab8b7e-efd3-489b-9318-c45d493ec6e9": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:35d073ea-6302-4de1-8fb6-878ac28bfe7d": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:4a3138a6-7058-451b-9671-eec72906277a": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:4de6841a-f405-431c-9c67-28e69c41f6a4": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:6791086d-6ceb-48cc-914a-fb1a06737805": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:70c55648-431f-4576-9d19-c0c7ced75c69": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:9dc9433f-46a9-4c5e-9a6d-d1d79c64a61c": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:a01631eb-2f8f-4a10-a3c2-f799e8f1fbb1": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:a231b88c-3aba-448b-84ce-899ff38483a0": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:c82cf23f-a8fc-4b59-abfc-3ba1f7ad9dd9": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:cb0b584f-f77d-43bd-818c-1861eaa7d366": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:d001cd45-7ba8-4a92-9474-7c38706d3e88": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:e0018061-4769-41ab-8156-d70bbc8e9cb7": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:ea5f5f95-e910-4b71-9c2f-b5ae89e3a90a": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:eade08b7-2b00-4e7f-b962-452f7f45627b": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:03debffb-8c6a-424e-8861-f4e28c3fd619": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:323dc8b5-b242-4e78-b454-dc3ae1537be7": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:3b4a0dd4-151e-4223-8f9e-6c85ea793ed1": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:7078f0d4-d4aa-4868-9e53-dccf60f735b8": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:709d8704-765e-401e-8d0f-460748dbf572": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:79257f3c-3f68-4910-b073-035502c0c499": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:90361d78-de56-412d-8efe-dbf1620427ff": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:95a5fb79-21f7-4903-94c8-0c6df004a85e": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:9ac78392-bf9e-4f4b-aa7b-bf8d0ee460a8": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:a068cf17-9437-42f7-8cc0-99eca0852ee0": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:a1e40789-e77a-46f5-a75b-09600f578b9c": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:a3b079ed-b918-43bb-927f-360a358d5ab0": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:aa67ca8f-59da-40e2-b951-c3974490d7db": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:ae6af482-2dbe-4e61-908d-e7127a01c69d": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:b0aa6b76-2198-430f-8f0a-e07cca702510": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:c4266080-b67a-4a44-aa2c-c3b0eb6ce2a9": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:dffe0f79-92a6-4e24-9c0f-93b61a94db31": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:f6ee9870-f0da-4743-90b2-4f8bf16a1af7": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:fb27c5d4-ad79-4fb9-949d-e6a361723794": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "lever:Bluelight Consulting:feeb453c-0f4c-4c5e-bcbb-22202c1cf75e": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "oracle_hcm:Honeywell:160672": {
      "first_seen": "2026-11-08",
@@ -1557,22 +1565,22 @@
     "greenhouse:Clara:5219531007": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Clara:5147317007": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Paystand:8165060003": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Stripe:8096790": {
      "first_seen": "2026-11-08",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Citi:24717412": {
      "first_seen": "2026-11-08",
@@ -1627,12 +1635,12 @@
     "lever:Arrive Logistics:b3c0e55c-d0f7-43aa-92c7-31fea0a5f249": {
      "first_seen": "2026-11-18",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "eightfold:Mercado Libre:45601302": {
      "first_seen": "2026-11-19",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Avnet:JR-025049": {
      "first_seen": "2026-11-21",
@@ -1647,7 +1655,7 @@
     "greenhouse:GitLab:8931337002": {
      "first_seen": "2026-11-21",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Hewlett Packard Enterprise:1209562": {
      "first_seen": "2026-11-23",
@@ -1687,7 +1695,7 @@
     "greenhouse:Paystand:8217108003": {
      "first_seen": "2026-11-26",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:HP Inc.:3170529": {
      "first_seen": "2026-11-27",
@@ -1707,9 +1715,9 @@
    },
    "initialized": true,
    "relationship": {
-    "edition": 25,
-    "streak_days": 23,
-    "last_briefing_date": "2026-11-30",
+    "edition": 26,
+    "streak_days": 24,
+    "last_briefing_date": "2026-12-02",
     "total_roles_surfaced": 38,
     "total_cvs_tailored": 17,
     "recent_angle_ids": [
@@ -1737,7 +1745,8 @@
      7,
      9,
      11,
-     27
+     27,
+     15
     ],
     "recent_headlines": [
      "Play Asymmetric Offense.",
@@ -1764,10 +1773,10 @@
      "Hewlett Packard Enterprise wants your kind of rigor.",
      "Nothing to Chase, Something to Keep.",
      "Opening LATAM digital sales territories from scratch is rarer than you think.",
-     "One hundred nine portals checked and zero new postings found."
+     "One hundred nine portals checked and zero new postings found.",
+     "You need a room that still stretches you."
     ],
     "recent_story_beats": [
-     "Ed. #14 (2026-11-20): Quiet day: Lucy sent no roles, kept the streak honest and asked Ewerson for one pipeline-hygiene move.",
      "Ed. #15 (2026-11-21): Ewerson reviewed the Hewlett Packard Enterprise Digital Sales role on Saturday morning, leveraging edition fifteen to land at the top of the Monday stack.",
      "Ed. #16 (2026-11-22): Edition sixteen handled a quiet Sunday market by focusing on pipeline hygiene and maintaining our active fifteen day streak together.",
      "Ed. #17 (2026-11-23): Review paused: Lucy held 1 new posting for the next run instead of sending unreviewed roles to Ewerson; play 'tune_radar'.",
@@ -1778,9 +1787,10 @@
      "Ed. #22 (2026-11-28): Lucy delivered briefing twenty-two featuring Hewlett Packard Enterprise in Tlaquepaque, framing Ewerson's move as a capital allocation decision.",
      "Ed. #23 (2026-11-29): Quiet day: no new roles; Lucy wrote in the 'Stretch seats are emptier' spirit and asked Ewerson for the play 'clean_pipeline'.",
      "Ed. #24 (2026-11-30): Ewerson hit briefing twenty-four on a quiet market day, exploring why his trilingual enterprise sales background remains remarkably scarce.",
-     "Ed. #25 (2026-11-30): Ewerson reached briefing twenty-five on a quiet market day, focusing on his core trilingual introduction while maintaining his active search streak."
+     "Ed. #25 (2026-11-30): Ewerson reached briefing twenty-five on a quiet market day, focusing on his core trilingual introduction while maintaining his active search streak.",
+     "Ed. #26 (2026-12-02): Ewerson reached briefing twenty-six on a zero-match day, reflecting on outgrowing his current room and defining his next role."
     ],
-    "last_micro_challenge": "Send a brief two-line follow-up message to the recruiter on the last application you submitted, asking if they need any updated context on your recent regional territory growth.",
+    "last_micro_challenge": "Write one clear sentence describing what you want your next role to be, and place it where you will see it first thing tomorrow morning.",
     "last_spotlight_company": "Hewlett Packard Enterprise",
     "last_briefing_source": "gemini",
     "recent_spotlight_keys": [],
@@ -1793,7 +1803,8 @@
      6,
      4,
      2,
-     3
+     3,
+     5
     ],
     "recent_move_ids": [
      "tune_radar",
@@ -1804,7 +1815,8 @@
      "read_decide",
      "clean_pipeline",
      "take_it_back",
-     "follow_up"
+     "follow_up",
+     "next_role_line"
     ],
     "recent_messages": [
      "The review step did not run overnight, Ewerson, so 1 new posting wait in the queue with their place kept. Nothing was discarded and nothing unreviewed was sent. That is the deal we have, even on the mornings it costs us a day.",
@@ -1815,7 +1827,8 @@
      "Ewerson, we swept 109 portals overnight and found one fresh role at Hewlett Packard Enterprise in Tlaquepaque, with a tailored CV attached. A hiring manager there looks at your ten years across F5, IBM, and Alcatel and sees someone who can own account renewals and commercial execution in three languages. Today is an allocation decision: keep compounding where you are, or put your capital into a steeper curve.",
      "Ewerson, the sweep came back empty overnight, which leaves you with what you already have: a record worth hiring, a streak of mornings, and a radar that does not blink. Keep all three. I will keep looking.",
      "Ewerson, why do specialists always underprice what feels easy to them? You have spent over a decade mastering B2B enterprise sales and opening new LATAM digital sales territories from scratch across tech leaders like F5 Networks and IBM, all while operating seamlessly in three languages. Because that fluency and rigor come naturally to you, you assume everyone can do it. They cannot. That specific commercial edge is remarkably scarce on the market today, even on a quiet Monday with zero new roles on the board across our 109 swept portals.",
-     "Ewerson, out of one hundred nine portals swept last night, the board brought us zero new postings. That means today is quiet, but our twenty-three day streak and twenty-five briefings together show real momentum. Here is the single sentence I would use to introduce you: A trilingual enterprise sales professional with over a decade of building LATAM digital sales territories from scratch at global leaders like F5 and IBM. Try saying that aloud today."
+     "Ewerson, out of one hundred nine portals swept last night, the board brought us zero new postings. That means today is quiet, but our twenty-three day streak and twenty-five briefings together show real momentum. Here is the single sentence I would use to introduce you: A trilingual enterprise sales professional with over a decade of building LATAM digital sales territories from scratch at global leaders like F5 and IBM. Try saying that aloud today.",
+     "Ewerson, check your calendar today. If you are the most experienced voice in most meetings, you have outgrown the room. Your decade across IBM, Alcatel, and F5 Networks proves you can build. Briefing twenty-six brings zero new matches from 109 portals, and your 24-day streak holds. Aim for a room that challenges you."
     ],
     "recent_plays": [
      "Reply to this email with one role title you would love to see on your radar; I will tune the filters around it.",
@@ -1826,13 +1839,14 @@
      "Read the first requirements of the Hewlett Packard Enterprise posting and decide in sixty seconds: apply now, skip it, or save it for the weekend.",
      "List the applications you have open and close the ones you no longer want; a short list you believe in beats a long one you avoid.",
      "Take your minute back tonight with zero job boards to open, because Lucy is watching over your search and granting you full permission to rest.",
-     "Send a brief two-line follow-up message to the recruiter on the last application you submitted, asking if they need any updated context on your recent regional territory growth."
+     "Send a brief two-line follow-up message to the recruiter on the last application you submitted, asking if they need any updated context on your recent regional territory growth.",
+     "Write one clear sentence describing what you want your next role to be, and place it where you will see it first thing tomorrow morning."
     ],
     "last_variety": {
-     "lens": "Your one-line introduction",
-     "shape": "numbers",
-     "play": "follow_up",
-     "closest_recent_note": 0.21
+     "lens": "Outgrow the room",
+     "shape": "coach",
+     "play": "next_role_line",
+     "closest_recent_note": 0.14
     }
    },
    "rejected_matches": {
@@ -2560,12 +2574,12 @@
     "greenhouse:Toshiba Global Commerce Solutions:5285456007": {
      "first_seen": "2026-11-09",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Toshiba Global Commerce Solutions:5277588007": {
      "first_seen": "2026-11-09",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Kyndryl:R-69264": {
      "first_seen": "2026-11-09",
@@ -2620,12 +2634,12 @@
     "smartrecruiters:Bosch:744000160925391": {
      "first_seen": "2026-11-10",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "smartrecruiters:Continental:744000160884904": {
      "first_seen": "2026-11-10",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Flex:WD234045": {
      "first_seen": "2026-11-11",
@@ -2660,7 +2674,7 @@
     "eightfold:Mercado Libre:45520687": {
      "first_seen": "2026-11-14",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Avnet:JR-024968": {
      "first_seen": "2026-11-17",
@@ -2720,7 +2734,7 @@
     "smartrecruiters:Bosch:744000163290369": {
      "first_seen": "2026-11-23",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Flex:WD234783": {
      "first_seen": "2026-11-23",
@@ -2775,7 +2789,7 @@
     "smartrecruiters:Bosch:744000163765319": {
      "first_seen": "2026-11-26",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Flex:WD235173": {
      "first_seen": "2026-11-27",
@@ -2815,9 +2829,9 @@
    },
    "initialized": true,
    "relationship": {
-    "edition": 25,
-    "streak_days": 22,
-    "last_briefing_date": "2026-11-30",
+    "edition": 26,
+    "streak_days": 23,
+    "last_briefing_date": "2026-12-02",
     "total_roles_surfaced": 78,
     "total_cvs_tailored": 32,
     "recent_angle_ids": [
@@ -2845,7 +2859,8 @@
      0,
      2,
      6,
-     19
+     19,
+     8
     ],
     "recent_headlines": [
      "Beat the Crowd While They Procrastinate.",
@@ -2872,10 +2887,10 @@
      "Nine years of automation work speaks for itself.",
      "You already have a seat at the table.",
      "Two live conversations change how you walk in.",
-     "Quiet Market, Sharp Partner."
+     "Quiet Market, Sharp Partner.",
+     "A no is just one team's pricing data."
     ],
     "recent_story_beats": [
-     "Ed. #14 (2026-11-21): Lucy delivered briefing fourteen on a quiet Saturday, reminding Luis that stretch seats require no self-rejection and keeping the radar primed for Monday.",
      "Ed. #15 (2026-11-22): Lucy delivered edition fifteen on a quiet Sunday, keeping the radar active while Luis refined his professional headline.",
      "Ed. #16 (2026-11-23): Review paused: Lucy held 4 new postings for the next run instead of sending unreviewed roles to Luis; play 'tune_radar'.",
      "Ed. #17 (2026-11-23): Lucy took the lens 'Say it in their words' around Hewlett Packard Enterprise (Consultant, Customer Experience & Business Process Improvement (CX&BPI)) and asked Luis for the play 'calendar_block'.",
@@ -2886,14 +2901,14 @@
      "Ed. #22 (2026-11-28): Lucy marked briefing twenty-two and a twenty-day streak during a quiet market night, reminding Luis his nine-year record speaks for itself.",
      "Ed. #23 (2026-11-29): Lucy marked briefing twenty-three and a twenty-one-day streak on a quiet Sunday, reminding Luis to explore from strength at SpartanNash.",
      "Ed. #24 (2026-11-30): Lucy marked briefing twenty-four and a twenty-two-day streak on a quiet Monday, coaching Luis to build pipeline and update his headline.",
-     "Ed. #25 (2026-11-30): Quiet day: no new roles; Lucy wrote in the 'Small bets, big upside' spirit and asked Luis for the play 'tune_radar'."
+     "Ed. #25 (2026-11-30): Quiet day: no new roles; Lucy wrote in the 'Small bets, big upside' spirit and asked Luis for the play 'tune_radar'.",
+     "Ed. #26 (2026-12-02): Lucy marked briefing twenty-six on a quiet morning, framing rejection as pricing data and asking Luis to message one former colleague."
     ],
-    "last_micro_challenge": "Reply to this email with one role title you would love to see on your radar; I will tune the filters around it.",
+    "last_micro_challenge": "Message one former colleague from AstraZeneca or Tiempo Development today and ask how their team is hiring this quarter.",
     "last_spotlight_company": "HP Inc.",
-    "last_briefing_source": "vault",
+    "last_briefing_source": "gemini",
     "recent_spotlight_keys": [],
     "recent_shape_ids": [
-     0,
      7,
      5,
      3,
@@ -2902,10 +2917,10 @@
      6,
      4,
      5,
-     0
+     0,
+     7
     ],
     "recent_move_ids": [
-     "tune_radar",
      "calendar_block",
      "review_cv",
      "clean_pipeline",
@@ -2914,7 +2929,8 @@
      "take_it_back",
      "next_role_line",
      "headline_line",
-     "tune_radar"
+     "tune_radar",
+     "one_contact"
     ],
     "recent_messages": [
      "Luis, the radar swept 109 employer portals and found 4 new postings, but I could not finish the fit review. I would rather be a day late than fill your inbox with roles I have not vetted.",
@@ -2926,7 +2942,8 @@
      "Nine years of building process automation across global teams like AstraZeneca and SpartanNash is what stops a hiring manager cold, Luis. They do not need adjectives when the numbers do the work. Overnight, 109 portals gave us zero new matches, leaving 51 open roles on our board. Twenty days into our streak, your track record speaks for itself.",
      "Luis, happy Sunday. We swept 109 portals last night and nothing new surfaced, so your inbox stays clear today. You are already doing strong work at SpartanNash, which means you never have to rush. Twenty-one days in, we are looking for your next step from a place of strength, not need. Keep that calm posture. Write one sentence today that says what you want your next role to be, and leave it where you will see it tomorrow.",
      "Luis, build your pipeline today. We swept 109 portals overnight and found zero new matches. That is fine. You still have 49 open roles on your board from our 24 briefings. Two live conversations with other employers change how you walk into every meeting at SpartanNash. Keep moving.",
-     "Nothing new to send you this morning, Luis, and I refuse to recycle old roles as if they were news. Use the breathing room to tighten one thing in your pipeline; I will keep sweeping every portal tonight."
+     "Nothing new to send you this morning, Luis, and I refuse to recycle old roles as if they were news. Use the breathing room to tighten one thing in your pipeline; I will keep sweeping every portal tonight.",
+     "Luis, a no from one company is just pricing data from a single day, not a verdict on your nine years in automation. We swept 109 portals overnight with zero new matches, so let us use the quiet morning well."
     ],
     "recent_plays": [
      "Reply to this email with one role title you would love to see on your radar; I will tune the filters around it.",
@@ -2938,13 +2955,14 @@
      "Close your laptop for the weekend and stay off the job boards tonight, because I am watching them for you.",
      "Write one sentence that says what you want your next role to be, and keep it where you will see it tomorrow morning.",
      "Spend one minute updating your LinkedIn headline so it names the Intelligent Automation or Low-Code Architecture role you want next, not just your past.",
-     "Reply to this email with one role title you would love to see on your radar; I will tune the filters around it."
+     "Reply to this email with one role title you would love to see on your radar; I will tune the filters around it.",
+     "Message one former colleague from AstraZeneca or Tiempo Development today and ask how their team is hiring this quarter."
     ],
     "last_variety": {
-     "lens": "Small bets, big upside",
-     "shape": "spark",
-     "play": "tune_radar",
-     "closest_recent_note": 0.12
+     "lens": "Rejection is information",
+     "shape": "brief",
+     "play": "one_contact",
+     "closest_recent_note": 0.18
     }
    },
    "rejected_matches": {
@@ -3163,7 +3181,7 @@
     "oracle_hcm:Oracle:337826": {
      "first_seen": "2026-11-21",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:HP Inc.:3169719": {
      "first_seen": "2026-11-21",
@@ -3173,17 +3191,17 @@
     "ashby:Kueski:e1261953-7bcc-45db-a54e-fc2e0bdfbc89": {
      "first_seen": "2026-11-21",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "greenhouse:Paystand:7830346003": {
      "first_seen": "2026-11-21",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "eightfold:Mercado Libre:45520687": {
      "first_seen": "2026-11-21",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Citi:26996393": {
      "first_seen": "2026-11-21",
@@ -3193,7 +3211,7 @@
     "oracle_hcm:JPMorgan Chase:210802450": {
      "first_seen": "2026-11-21",
      "baseline": true,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Hewlett Packard Enterprise:1209562": {
      "first_seen": "2026-11-23",
@@ -3203,7 +3221,7 @@
     "greenhouse:Toshiba Global Commerce Solutions:5301123007": {
      "first_seen": "2026-11-24",
      "baseline": false,
-     "last_seen": "2026-11-30"
+     "last_seen": "2026-12-02"
     },
     "workday:Flex:WD235191": {
      "first_seen": "2026-11-28",
@@ -3213,9 +3231,9 @@
    },
    "initialized": true,
    "relationship": {
-    "edition": 12,
-    "streak_days": 10,
-    "last_briefing_date": "2026-11-30",
+    "edition": 13,
+    "streak_days": 11,
+    "last_briefing_date": "2026-12-02",
     "total_roles_surfaced": 12,
     "total_cvs_tailored": 3,
     "recent_angle_ids": [
@@ -3230,7 +3248,8 @@
      11,
      13,
      16,
-     0
+     0,
+     19
     ],
     "recent_headlines": [
      "Tu trayectoria merece dejar de ser filtrada por robots",
@@ -3244,10 +3263,10 @@
      "Lo que dominas facil es raro afuera.",
      "Con diez briefings juntos medimos tu impacto en operaciones globales.",
      "Tu decides que directorios merecen tu atencion hoy",
-     "Hoy no hay roles nuevos, pero sí mucho respaldo."
+     "Hoy no hay roles nuevos, pero sí mucho respaldo.",
+     "Un minuto de acción puede cambiar tu próximo alcance."
     ],
     "recent_story_beats": [
-     "Ed. #1 (2026-11-21): Primer contacto establecido, arrancando con el análisis de la vacante en Flex y el despliegue del primer documento adaptado.",
      "Ed. #2 (2026-11-22): Edicion dos con cero vacantes nuevas pero con el radar operando al cien por ciento y enfoque en optimizar la red de contactos.",
      "Ed. #3 (2026-11-22): Edicion tres con un domingo en silencio operativo, manteniendo el radar encendido y reforzando la conexion estrategica con Test.",
      "Ed. #4 (2026-11-23): Review paused: Lucy held 1 new posting for the next run instead of sending unreviewed roles to Test; play 'headline_line'.",
@@ -3258,9 +3277,10 @@
      "Ed. #9 (2026-11-28): En la novena edicion con ocho dias de racha, Lucy destaco el nicho ejecutivo de Test en un dia sin vacantes.",
      "Ed. #10 (2026-11-29): En la decima entrega con nueve dias juntos, Lucy exploro el valor competitivo de Test ante un domingo sin ofertas.",
      "Ed. #11 (2026-11-30): En la onceava entrega con diez dias juntos, Lucy abordo la autonomia y la seleccion desde la posicion de Test.",
-     "Ed. #12 (2026-11-30): En la duodécima entrega con diez días juntos, Lucy destacó los 15 años de trayectoria de Test ante una jornada tranquila."
+     "Ed. #12 (2026-11-30): En la duodécima entrega con diez días juntos, Lucy destacó los 15 años de trayectoria de Test ante una jornada tranquila.",
+     "Ed. #13 (2026-12-02): En la decimotercera entrega, Lucy recordó a Test la aritmética favorable de las pequeñas apuestas durante un día tranquilo."
     ],
-    "last_micro_challenge": "Test, anota las postulaciones que tienes abiertas hoy y cierra las que ya no te entusiasman; una lista corta y firme vale más.",
+    "last_micro_challenge": "Test, dedica un minuto hoy a enviar un seguimiento de dos líneas sobre la última postulación que enviaste para mantener tu impulso.",
     "last_spotlight_company": "Flex",
     "last_briefing_source": "gemini",
     "recent_spotlight_keys": [],
@@ -3273,7 +3293,8 @@
      1,
      7,
      5,
-     6
+     6,
+     0
     ],
     "recent_move_ids": [
      "headline_line",
@@ -3284,7 +3305,8 @@
      "research_block",
      "headline_line",
      "tune_radar",
-     "clean_pipeline"
+     "clean_pipeline",
+     "follow_up"
     ],
     "recent_messages": [
      "Test, 1 new posting came in overnight and I could not run the fit review that decides what reaches you. Rather than guess, I am holding them. The next run reviews them first, and you will only see the ones that pass.",
@@ -3295,7 +3317,8 @@
      "Test, anoche barrimos ciento nueve portales y apartamos una vacante fuera de foco, asi que hoy no hay puestos nuevos en el tablero. En ocho dias de racha ya sumamos doce oportunidades alineadas y tres curriculos a medida, construyendo un mapa claro de tu mercado. Para ti parece natural unir mineria de procesos, analitica operativa y liderazgo en entornos complejos como Google o AstraZeneca, pero esa combinacion ejecutiva es escasa afuera y vale mucho mas de lo que sientes.",
      "Test, tu decimo informe llega sin vacantes nuevas esta madrugada. Es el momento perfecto para dejar que otros empleadores compitan y revelen tu verdadero valor fuera de Google. Doce opciones siguen firmes en nuestro tablero.",
      "Hola Test. Llegamos al onceavo informe con diez dias juntos y doce opciones previas abiertas en nuestro tablero. Anoche revisamos ciento nueve portales sin hallar entradas frescas. Es un lunes tranquilo. No tienes nada que demostrar. Elige desde la fuerza de tu liderazgo global.",
-     "Test, hoy amanecimos sin novedades tras revisar 109 sitios de empleo, así que no verás enlaces abajo. En nuestra duodécima entrega, con diez días seguidos juntos, ya sumamos 12 roles y 3 CVs a la medida. Quien contrata se detiene en un dato exacto de tu historial: más de 15 años levantando áreas de minería de procesos en organizaciones globales. Eso habla por sí solo y te da margen para elegir."
+     "Test, hoy amanecimos sin novedades tras revisar 109 sitios de empleo, así que no verás enlaces abajo. En nuestra duodécima entrega, con diez días seguidos juntos, ya sumamos 12 roles y 3 CVs a la medida. Quien contrata se detiene en un dato exacto de tu historial: más de 15 años levantando áreas de minería de procesos en organizaciones globales. Eso habla por sí solo y te da margen para elegir.",
+     "Test, la aritmética de buscar un rol ejecutivo es asimétrica: inviertes un minuto en postular frente a la posibilidad real de ampliar tu alcance y reajustar tu compensación. Aunque anoche no surgieron opciones tras revisar 109 sitios, ya sumamos doce oportunidades y tres currículums a medida en estos once días. Tienes dos procesos abiertos y quince años transformando operaciones en AstraZeneca e IBM para negociar desde la calma."
     ],
     "recent_plays": [
      "Spend sixty seconds on your LinkedIn headline so it says what you want next, not only what you did last.",
@@ -3306,13 +3329,14 @@
      "Elige una empresa de nuestros envios anteriores y aparta diez minutos esta semana para leer sobre su equipo directivo.",
      "Test, dedica un minuto a actualizar tu titular de LinkedIn para que refleje lo que buscas despues, y no solo lo que hiciste antes en Google.",
      "Test, responde a este correo con un solo titulo de rol que te encantaria ver en nuestro radar esta semana.",
-     "Test, anota las postulaciones que tienes abiertas hoy y cierra las que ya no te entusiasman; una lista corta y firme vale más."
+     "Test, anota las postulaciones que tienes abiertas hoy y cierra las que ya no te entusiasman; una lista corta y firme vale más.",
+     "Test, dedica un minuto hoy a enviar un seguimiento de dos líneas sobre la última postulación que enviaste para mantener tu impulso."
     ],
     "last_variety": {
-     "lens": "Proof over adjectives",
-     "shape": "mirror",
-     "play": "clean_pipeline",
-     "closest_recent_note": 0.12
+     "lens": "Small bets, big upside",
+     "shape": "spark",
+     "play": "follow_up",
+     "closest_recent_note": 0.13
     }
    },
    "conversation": {
