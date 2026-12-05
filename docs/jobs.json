@@ -14,7 +14,7 @@
   "discovered_now": false,
   "first_seen": "2026-11-28",
   "baseline": false,
-  "is_new": true,
+  "is_new": false,
   "eff_date": "2026-11-27",
   "stale": true
  },
