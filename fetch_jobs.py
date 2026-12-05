@@ -39,20 +39,33 @@ import smtplib
 import ssl
 import sys
 import textwrap
+import threading
 import time
 import unicodedata
 import zipfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from email import message_from_bytes
 from email import policy as email_policy
 from email.message import EmailMessage
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import NamedTuple
 from urllib import error, parse, request
 
 ROOT = Path(__file__).resolve().parent
 UA = "job-radar/1.0 (personal job board)"
+
+# Concurrency and pacing bounds for job-board extraction. Even if config.json asks for more
+# workers, per-provider/shard caps in `_HTTP_GOVERNOR` and these pool ceilings prevent bursts
+# against shared ATS gateways (especially Workday shards wd1/wd5/wd3, Greenhouse, SmartRecruiters).
+MAX_FETCH_WORKERS = 10
+MAX_WORKDAY_DETAIL_WORKERS = 4
+MAX_JD_HYDRATE_WORKERS = 4
+FETCH_RETRY_PAUSE_SEC = 6.0
+MAX_RETRY_AFTER_SEC = 45.0
 
 # Sign-ups are stored one file per person (`subscribers/<id>.json`), so two sign-ups never edit
 # the same file. The id doubles as a file name, hence the strict shape.
@@ -91,7 +104,7 @@ CFG_DEFAULTS = {
     "include_remote_mexico": True,
     "include_country_only": True,
     "new_days": 7,
-    "max_workers": 16,
+    "max_workers": MAX_FETCH_WORKERS,
     "state_retention_days": 120,
 }
 
@@ -423,25 +436,344 @@ def collect_workday_search_terms(cfg):
     return list(seen.values())
 
 
-def http_json(url, payload=None, retries=2, headers=None, timeout=25):
-    """GET (or POST when payload is given) and parse JSON. Retries 429/5xx/network/TLS resets."""
-    data = json.dumps(payload).encode("utf-8") if payload is not None else None
-    hdrs = {"User-Agent": UA, "Accept": "application/json", "Accept-Encoding": "gzip"}
-    if data is not None:
+_WORKDAY_SHARD_RE = re.compile(r"^[^.]+\.(wd\d+)\.myworkdayjobs\.com$", re.I)
+_WORKDAY_CXS_RE = re.compile(r"^/wday/cxs/([^/]+)/([^/]+)/", re.I)
+
+
+def _parse_retry_after(value, now_utc=None, cap=MAX_RETRY_AFTER_SEC):
+    """Parse an HTTP Retry-After header (seconds or RFC 9110 HTTP-date) into a bounded wait."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        secs = float(text)
+        if secs != secs:  # NaN guard
+            return None
+        return min(float(cap), max(1.0, secs))
+    except ValueError:
+        pass
+    try:
+        dt = parsedate_to_datetime(text)
+        if dt is None:
+            return None
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        now_dt = now_utc or datetime.now(timezone.utc)
+        delta = (dt - now_dt).total_seconds()
+        return min(float(cap), max(1.0, delta))
+    except Exception:
+        return None
+
+
+def _rate_buckets_for_url(url):
+    """Return `(bucket_key, max_concurrent, min_interval_sec)` limits for a URL.
+
+    `_RequestGovernor` acquires semaphores in strict descending key order
+    (`2:host` -> `1:shard` -> `0:provider`), which is both deadlock-free (total order)
+    and free of convoy starvation (a thread waiting on a busy host or shard never holds
+    a coarser provider slot). Gemini API calls are bypassed here because they have their
+    own model cascade, circuit breaker, and concurrency bounds."""
+    parsed = parse.urlsplit(str(url or ""))
+    host = (parsed.hostname or "").lower()
+    path_low = (parsed.path or "").lower()
+    if not host or host == "generativelanguage.googleapis.com":
+        return ()
+
+    m_wd = _WORKDAY_SHARD_RE.match(host)
+    if m_wd:
+        shard = m_wd.group(1).lower()
+        return (
+            ("0:provider:workday", 4, 0.15),
+            (f"1:shard:workday:{shard}", 2, 0.45),
+            (f"2:host:{host}", 1, 0.35),
+        )
+    if host == "myworkdayjobs.com" or host.endswith(".myworkdayjobs.com"):
+        return (
+            ("0:provider:workday", 4, 0.15),
+            (f"2:host:{host}", 1, 0.45),
+        )
+    if host == "boards-api.greenhouse.io":
+        return ((f"2:host:{host}", 3, 0.25),)
+    if host == "api.smartrecruiters.com":
+        return ((f"2:host:{host}", 3, 0.30),)
+    if host.endswith(".oraclecloud.com") or "/hcmrestapi/" in path_low:
+        return (
+            ("0:provider:oracle_hcm", 3, 0.20),
+            (f"2:host:{host}", 1, 0.35),
+        )
+    if host.endswith(".eightfold.ai"):
+        return (
+            ("0:provider:eightfold", 3, 0.20),
+            (f"2:host:{host}", 1, 0.40),
+        )
+    if host in ("api.lever.co", "api.eu.lever.co"):
+        return ((f"2:host:{host}", 2, 0.30),)
+    if host == "api.ashbyhq.com":
+        return ((f"2:host:{host}", 2, 0.30),)
+    if host == "apply.workable.com":
+        return ((f"2:host:{host}", 2, 0.35),)
+    if host.endswith(".bamboohr.com"):
+        return ((f"2:host:{host}", 2, 0.30),)
+    return ((f"2:host:{host}", 2, 0.25),)
+
+
+def _default_request_headers(url, has_payload=False):
+    """Standard JSON headers plus same-origin Workday CXS headers so WAF rules don't reject POSTs."""
+    hdrs = {
+        "User-Agent": UA,
+        "Accept": "application/json",
+        "Accept-Encoding": "gzip",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    if has_payload:
         hdrs["Content-Type"] = "application/json"
+    parsed = parse.urlsplit(str(url or ""))
+    host = (parsed.hostname or "").lower()
+    if host == "myworkdayjobs.com" or host.endswith(".myworkdayjobs.com"):
+        origin = f"{parsed.scheme or 'https'}://{parsed.netloc}"
+        m = _WORKDAY_CXS_RE.match(parsed.path or "")
+        if has_payload:
+            hdrs["Origin"] = origin
+        hdrs["Referer"] = f"{origin}/en-US/{m.group(2)}" if m else f"{origin}/"
+    return hdrs
+
+
+class _BucketState:
+    __slots__ = (
+        "key", "cap", "base_interval", "sem",
+        "next_allowed_at", "cooldown_until", "extra_interval",
+        "consecutive_failures", "consecutive_successes",
+        "in_flight", "peak_in_flight",
+    )
+
+    def __init__(self, key, cap, base_interval):
+        self.key = key
+        self.cap = cap
+        self.base_interval = base_interval
+        self.sem = threading.BoundedSemaphore(cap)
+        self.next_allowed_at = 0.0
+        self.cooldown_until = 0.0
+        self.extra_interval = 0.0
+        self.consecutive_failures = 0
+        self.consecutive_successes = 0
+        self.in_flight = 0
+        self.peak_in_flight = 0
+
+
+class _RequestGovernor:
+    """Thread-safe per-provider, per-shard, and per-host concurrency + pacing controller.
+
+    Caps in-flight requests on shared gateways (e.g. Workday wd1/wd5 shards, Greenhouse,
+    SmartRecruiters), enforces minimum spacing between request starts, and propagates shared
+    adaptive cooldowns whenever a host or shard returns 429/5xx or times out."""
+
+    def __init__(self, clock=time.monotonic, sleep_fn=time.sleep, always_pace=False, jitter_fn=None):
+        self._lock = threading.Lock()
+        self._buckets = {}
+        self._clock = clock
+        self._sleep = sleep_fn
+        self._always_pace = always_pace
+        self._jitter = jitter_fn if jitter_fn is not None else random.uniform
+        self._stats = self._blank_stats()
+
+    @staticmethod
+    def _blank_stats():
+        return {
+            "requests": 0,
+            "throttles": 0,
+            "transient_errors": 0,
+            "cooldown_waits": 0,
+            "cooldown_seconds": 0.0,
+        }
+
+    def reset(self):
+        with self._lock:
+            self._buckets.clear()
+            self._stats = self._blank_stats()
+
+    def _should_pace(self):
+        return bool(self._always_pace or "unittest" not in sys.modules)
+
+    def _get_buckets(self, url):
+        specs = _rate_buckets_for_url(url)
+        if not specs:
+            return []
+        # Strict descending key order (`2:host` -> `1:shard` -> `0:provider`):
+        # deadlock-free total order AND prevents a thread waiting on a busy host/shard
+        # from holding a coarser provider slot needed by sibling shards.
+        ordered = sorted(specs, key=lambda item: item[0], reverse=True)
+        with self._lock:
+            out = []
+            for key, cap, interval in ordered:
+                b = self._buckets.get(key)
+                if b is None:
+                    b = _BucketState(key, cap, interval)
+                    self._buckets[key] = b
+                out.append(b)
+            return out
+
+    @contextmanager
+    def slot(self, url):
+        buckets = self._get_buckets(url)
+        if not buckets:
+            yield
+            return
+
+        pacing = self._should_pace()
+        acquired = []
+        pace_wait = 0.0
+
+        while True:
+            if pacing:
+                with self._lock:
+                    cd_wait = max(b.cooldown_until for b in buckets) - self._clock()
+                    if cd_wait > 0.0:
+                        self._stats["cooldown_waits"] += 1
+                        self._stats["cooldown_seconds"] += cd_wait
+                if cd_wait > 0.0:
+                    self._sleep(cd_wait)
+
+            acquired = []
+            try:
+                for b in buckets:
+                    b.sem.acquire()
+                    acquired.append(b)
+            except BaseException:
+                for b in reversed(acquired):
+                    b.sem.release()
+                raise
+
+            re_wait = 0.0
+            pace_wait = 0.0
+            with self._lock:
+                now = self._clock()
+                max_cd = max(b.cooldown_until for b in buckets)
+                if pacing and max_cd - now > 1.0:
+                    re_wait = max_cd - now
+                    self._stats["cooldown_waits"] += 1
+                    self._stats["cooldown_seconds"] += re_wait
+                else:
+                    if pacing:
+                        start_at = max(now, max_cd, max(b.next_allowed_at for b in buckets))
+                        jitter = float(self._jitter(0.0, 0.08))
+                        for b in buckets:
+                            b.next_allowed_at = start_at + b.base_interval + b.extra_interval + jitter
+                        pace_wait = max(0.0, start_at - now)
+                    for b in buckets:
+                        b.in_flight += 1
+                        if b.in_flight > b.peak_in_flight:
+                            b.peak_in_flight = b.in_flight
+                    self._stats["requests"] += 1
+
+            if re_wait > 0.0:
+                for b in reversed(acquired):
+                    b.sem.release()
+                self._sleep(re_wait)
+                continue
+            break
+
+        try:
+            if pace_wait > 0.0:
+                self._sleep(pace_wait)
+            yield
+        finally:
+            with self._lock:
+                for b in acquired:
+                    b.in_flight = max(0, b.in_flight - 1)
+            for b in reversed(acquired):
+                b.sem.release()
+
+    def record_success(self, url):
+        buckets = self._get_buckets(url)
+        if not buckets:
+            return
+        with self._lock:
+            for b in buckets:
+                b.consecutive_failures = 0
+                b.consecutive_successes += 1
+                if b.extra_interval > 0.0 and b.consecutive_successes >= 3:
+                    b.extra_interval = round(b.extra_interval * 0.7, 3)
+                    if b.extra_interval < 0.05:
+                        b.extra_interval = 0.0
+                    b.consecutive_successes = 0
+
+    def record_failure(self, url, status_code=None, retry_after=None, attempt=0):
+        buckets = self._get_buckets(url)
+        if not buckets:
+            return 0.0
+        is_rate_limit = status_code in (429, 425, 503)
+        base = 3.0 if is_rate_limit else 2.0
+        attempt_wait = min(30.0, base * (2 ** min(max(0, int(attempt)), 4)))
+        recommended = attempt_wait
+        with self._lock:
+            now = self._clock()
+            self._stats["transient_errors"] += 1
+            if is_rate_limit:
+                self._stats["throttles"] += 1
+            for b in buckets:
+                if b.key.startswith("0:provider:"):
+                    if is_rate_limit:
+                        b.consecutive_successes = 0
+                        b.extra_interval = min(0.5, round(b.extra_interval + 0.08, 3))
+                    continue
+                if b.key.startswith("1:shard:") and not is_rate_limit:
+                    # One slow tenant shouldn't freeze its sibling companies, but multiple
+                    # simultaneous tenant timeouts on the same shard accumulate slowdown.
+                    b.consecutive_successes = 0
+                    b.cooldown_until = max(b.cooldown_until, now + 0.75)
+                    b.extra_interval = min(2.0, round(b.extra_interval + 0.15, 3))
+                    continue
+                b.consecutive_failures += 1
+                b.consecutive_successes = 0
+                exp_wait = min(30.0, base * (2 ** min(b.consecutive_failures - 1, 4)))
+                wait = max(exp_wait, attempt_wait)
+                if retry_after is not None:
+                    wait = max(wait, float(retry_after))
+                wait = min(float(MAX_RETRY_AFTER_SEC), wait + float(self._jitter(0.15, 0.75)))
+                b.cooldown_until = max(b.cooldown_until, now + wait)
+                step = 0.35 if is_rate_limit else 0.25
+                b.extra_interval = min(2.5, round(b.extra_interval + step, 3))
+                if wait > recommended:
+                    recommended = wait
+        return recommended
+
+    def stats(self):
+        with self._lock:
+            snap = dict(self._stats)
+            snap["cooldown_seconds"] = round(snap["cooldown_seconds"], 1)
+            snap["peaks"] = {k: b.peak_in_flight for k, b in self._buckets.items() if b.peak_in_flight}
+            return snap
+
+
+_HTTP_GOVERNOR = _RequestGovernor()
+
+
+def http_json(url, payload=None, retries=3, headers=None, timeout=30):
+    """GET (or POST when payload is given) and parse JSON. Enforces per-provider/shard
+    concurrency and pacing via `_HTTP_GOVERNOR` and retries 429/5xx/network/TLS resets."""
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    hdrs = _default_request_headers(url, has_payload=(data is not None))
     hdrs.update(headers or {})
     err = None
     in_test = "unittest" in sys.modules
+    governed = bool(_rate_buckets_for_url(url))
     for attempt in range(retries + 1):
         retry_wait = None
+        status_code = None
         try:
-            req = request.Request(url, data=data, headers=hdrs)
-            with request.urlopen(req, timeout=timeout) as r:
-                raw_bytes = r.read()
-                enc = (r.headers.get("Content-Encoding") or "").lower() if hasattr(r, "headers") and r.headers else ""
-                if enc == "gzip" or raw_bytes[:2] == b"\x1f\x8b":
-                    raw_bytes = gzip.decompress(raw_bytes)
-                return json.loads(raw_bytes.decode("utf-8-sig", errors="replace"))
+            with _HTTP_GOVERNOR.slot(url):
+                req = request.Request(url, data=data, headers=hdrs)
+                with request.urlopen(req, timeout=timeout) as r:
+                    raw_bytes = r.read()
+                    enc = (r.headers.get("Content-Encoding") or "").lower() if hasattr(r, "headers") and r.headers else ""
+                    if enc == "gzip" or raw_bytes[:2] == b"\x1f\x8b":
+                        raw_bytes = gzip.decompress(raw_bytes)
+                    parsed = json.loads(raw_bytes.decode("utf-8-sig", errors="replace"))
+            if governed:
+                _HTTP_GOVERNOR.record_success(url)
+            return parsed
         except error.HTTPError as e:
             detail = ""
             try:
@@ -452,28 +784,39 @@ def http_json(url, payload=None, retries=2, headers=None, timeout=25):
                 pass
             if e.code < 500 and e.code not in (408, 425, 429):
                 raise
+            status_code = e.code
             if e.headers:
                 ra = e.headers.get("Retry-After")
-                if ra and str(ra).strip().isdigit():
-                    retry_wait = min(12.0, max(1.0, float(ra)))
+                if ra is None:
+                    ra = e.headers.get("retry-after")
+                retry_wait = _parse_retry_after(ra)
             if retry_wait is None and e.code == 429 and detail:
                 m_wait = re.search(r'(?:retry in|retryDelay"\s*:\s*")\s*(\d+(?:\.\d+)?)s', detail, re.I)
                 if m_wait:
-                    retry_wait = min(12.0, max(1.0, float(m_wait.group(1))))
+                    retry_wait = min(float(MAX_RETRY_AFTER_SEC), max(1.0, float(m_wait.group(1))))
             err = e
         except (
             error.URLError,
             TimeoutError,
+            EOFError,
             json.JSONDecodeError,
             http.client.HTTPException,
             ssl.SSLError,
+            zlib.error,
             OSError,
         ) as e:
             err = e
-        if attempt < retries:
-            if not in_test:
-                delay = retry_wait if retry_wait is not None else min(10.0, 1.5 * (attempt + 1) + random.uniform(0.1, 0.5))
-                time.sleep(delay)
+        if governed:
+            # Propagates cooldown + adaptive slowdown to all sibling threads on the same host/shard.
+            # On the next iteration, `_HTTP_GOVERNOR.slot(url)` sleeps out that cooldown once.
+            _HTTP_GOVERNOR.record_failure(url, status_code=status_code, retry_after=retry_wait, attempt=attempt)
+        elif attempt < retries and not in_test:
+            delay = (
+                retry_wait
+                if retry_wait is not None
+                else min(30.0, 1.5 * (2 ** min(attempt, 4)) + random.uniform(0.15, 0.6))
+            )
+            time.sleep(delay)
     raise err
 
 
@@ -671,11 +1014,18 @@ def _fetch_workday_site(c, site, today, terms):
     host = f"{c['tenant']}.{c['wd']}.myworkdayjobs.com"
     api = f"https://{host}/wday/cxs/{c['tenant']}/{site}/jobs"
     found = {}
-    for term in terms:
+    deduped_terms = []
+    seen_terms = set()
+    for t in terms:
+        clean_t = str(t or "").strip()
+        if clean_t and clean_t.lower() not in seen_terms:
+            seen_terms.add(clean_t.lower())
+            deduped_terms.append(clean_t)
+    for term in deduped_terms:
         offset, total = 0, None
         while offset < 600:
             d = http_json(api, {"appliedFacets": {}, "limit": 20, "offset": offset,
-                                "searchText": term})
+                                "searchText": term}, retries=4)
             if not isinstance(d, dict):
                 break
             posts = d.get("jobPostings") or []
@@ -825,8 +1175,6 @@ def fetch_eightfold(c):
     found, offset = {}, 0
     try:
         while offset < 200:
-            if offset > 0:
-                time.sleep(0.25)
             url = (
                 f"https://{host}/api/pcsx/search?domain={parse.quote(domain)}"
                 f"&query=&location={parse.quote(loc_query)}&start={offset}"
@@ -912,7 +1260,7 @@ def enrich_job_description(j):
     if not detail_api:
         return j.get("description") or ""
     try:
-        d = http_json(detail_api, retries=1)
+        d = http_json(detail_api, retries=2)
         if not isinstance(d, dict):
             return j.get("description") or ""
         if "jobPostingInfo" in d:
@@ -970,10 +1318,132 @@ def fetch_one(c, today=None, extra_terms=None):
         return c, None, f"{type(e).__name__}: {e}"
 
 
-def fetch_all(companies, cfg, today=None):
+def _company_schedule_key(c):
+    """Scheduling bucket key for a company so workers spread across distinct ATS hosts/shards."""
+    ats = str(c.get("ats") or "other").lower()
+    if ats == "workday":
+        return f"workday:{str(c.get('wd') or 'default').lower()}"
+    if ats == "lever":
+        return f"lever:{str(c.get('region') or 'us').lower()}"
+    return ats
+
+
+def _url_schedule_key(url):
+    """Scheduling bucket key for a detail URL (prefers shard, then host)."""
+    buckets = _rate_buckets_for_url(url or "")
+    for key, _, _ in buckets:
+        if key.startswith("1:shard:"):
+            return key
+    for key, _, _ in buckets:
+        if key.startswith("2:host:"):
+            return key
+    return "other"
+
+
+def interleave_by_key(items, key_fn):
+    """Reorder items round-robin across buckets (largest buckets first) so consecutive
+    worker tasks hit different ATS hosts/shards instead of clustering on one provider."""
+    groups = {}
+    for item in items:
+        groups.setdefault(key_fn(item), []).append(item)
+    ordered_queues = sorted(groups.values(), key=len, reverse=True)
+    out = []
+    idx = 0
+    while True:
+        added = False
+        for q in ordered_queues:
+            if idx < len(q):
+                out.append(q[idx])
+                added = True
+        if not added:
+            break
+        idx += 1
+    return out
+
+
+_TRANSIENT_ERR_RE = re.compile(
+    r"\b(URLError|TimeoutError|EOFError|SSLError|OSError|Connection\w*Error|BrokenPipeError|"
+    r"HTTPException|RemoteDisconnected|IncompleteRead|BadStatusLine|JSONDecodeError|"
+    r"BadGzipFile|timed out|reset by peer|temporarily unavailable)\b",
+    re.I,
+)
+
+
+def _is_transient_fetch_error(err):
+    """True when a board error is a rate limit, timeout, 5xx, or transport hiccup worth retrying."""
+    if not err:
+        return False
+    text = str(err).strip()
+    m_http = re.match(r"^HTTP\s+(\d{3})\b", text)
+    if m_http:
+        code = int(m_http.group(1))
+        return code in (408, 425, 429) or code >= 500
+    if text.startswith(("unknown ats", "missing field", "KeyError:", "ValueError:")):
+        return False
+    return bool(_TRANSIENT_ERR_RE.search(text)) or text.startswith("error:")
+
+
+def fetch_all(companies, cfg, today=None, stats=None, retry_pause=None):
+    """Fetch every company board with round-robin ATS/shard interleaving, bounded workers,
+    and a quiet low-concurrency recovery pass for any board that hit a transient error."""
+    if not companies:
+        if isinstance(stats, dict):
+            stats.update({"retried": 0, "recovered": [], "governor": _HTTP_GOVERNOR.stats()})
+        return []
+
     extra_terms = collect_workday_search_terms(cfg)
-    with ThreadPoolExecutor(max_workers=int(cfg["max_workers"])) as ex:
-        return list(ex.map(lambda c: fetch_one(c, today=today, extra_terms=extra_terms), companies))
+    req_workers = int(cfg.get("max_workers", MAX_FETCH_WORKERS))
+    workers = max(1, min(req_workers, MAX_FETCH_WORKERS, len(companies)))
+
+    indexed = list(enumerate(companies))
+    scheduled = interleave_by_key(indexed, lambda pair: _company_schedule_key(pair[1]))
+    results = [None] * len(companies)
+
+    def _run_pair(pair):
+        orig_idx, comp = pair
+        return orig_idx, fetch_one(comp, today=today, extra_terms=extra_terms)
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for orig_idx, res in ex.map(_run_pair, scheduled):
+            results[orig_idx] = res
+
+    retry_indices = [
+        i for i, (_, jobs, err) in enumerate(results)
+        if jobs is None and _is_transient_fetch_error(err)
+    ]
+    recovered = []
+    if retry_indices:
+        pause = FETCH_RETRY_PAUSE_SEC if retry_pause is None else float(retry_pause)
+        if pause > 0.0 and "unittest" not in sys.modules:
+            time.sleep(pause)
+        retry_names = ", ".join(companies[i]["name"] for i in retry_indices[:8])
+        if len(retry_indices) > 8:
+            retry_names += f" (+{len(retry_indices) - 8} more)"
+        if "unittest" not in sys.modules:
+            print(f"  retrying {len(retry_indices)} board(s) after cooldown ({retry_names})...")
+        retry_pairs = interleave_by_key(
+            [(i, companies[i]) for i in retry_indices],
+            lambda pair: _company_schedule_key(pair[1]),
+        )
+        retry_workers = max(1, min(2, workers, len(retry_pairs)))
+        with ThreadPoolExecutor(max_workers=retry_workers) as ex:
+            for orig_idx, res in ex.map(_run_pair, retry_pairs):
+                results[orig_idx] = res
+                if res[1] is not None:
+                    recovered.append(companies[orig_idx]["name"])
+        if recovered and "unittest" not in sys.modules:
+            rec_names = ", ".join(recovered[:8])
+            if len(recovered) > 8:
+                rec_names += f" (+{len(recovered) - 8} more)"
+            print(f"  recovered {len(recovered)}/{len(retry_indices)} board(s) on retry ({rec_names}).")
+
+    if isinstance(stats, dict):
+        stats.update({
+            "retried": len(retry_indices),
+            "recovered": recovered,
+            "governor": _HTTP_GOVERNOR.stats(),
+        })
+    return results
 
 
 # --------------------------------------------------------------------------
@@ -1167,37 +1637,65 @@ def resolve_workday_multi_locations(jobs, title_rule_sets, global_rules, global_
     if not candidates:
         return
 
+    detail_cache = {}
+    detail_inflight = {}
+    detail_lock = threading.Lock()
+
+    def _fetch_detail(detail_api):
+        with detail_lock:
+            if detail_api in detail_cache:
+                return detail_cache[detail_api]
+            ev = detail_inflight.get(detail_api)
+            if ev is None:
+                ev = threading.Event()
+                detail_inflight[detail_api] = ev
+                owner = True
+            else:
+                owner = False
+        if not owner:
+            ev.wait()
+            with detail_lock:
+                return detail_cache.get(detail_api)
+        result = None
+        try:
+            result = http_json(detail_api, retries=2, timeout=25)
+        except Exception:
+            result = None
+        finally:
+            with detail_lock:
+                detail_cache[detail_api] = result
+                detail_inflight.pop(detail_api, None)
+            ev.set()
+        return result
+
     def _resolve_one(j):
         term = j.get("_wd_multi_term", "")
         detail_api = j.get("detail_api") or ""
         if detail_api:
-            try:
-                d = http_json(detail_api, retries=1, timeout=12)
-                if isinstance(d, dict) and isinstance(d.get("jobPostingInfo"), dict):
-                    jpi = d["jobPostingInfo"]
-                    desc = strip_html(jpi.get("jobDescription") or "")[:12000]
-                    if desc and not j.get("description"):
-                        j["description"] = desc
-                    raw_locs = [jpi.get("location")] + list(jpi.get("additionalLocations") or [])
-                    cleaned = []
-                    for rl in raw_locs:
-                        cl = _clean_workday_location(rl)
-                        if cl and cl not in cleaned:
-                            cleaned.append(cl)
-                    if cleaned:
-                        matched_locs = [cl for cl in cleaned if location_class(cl, global_rules, global_cfg)]
-                        if matched_locs:
-                            others = len(cleaned) - len(matched_locs)
-                            base_loc = "; ".join(matched_locs[:2])
-                            suffix = f" (+{others} other location{'s' if others > 1 else ''})" if others > 0 else ""
-                            j["location"] = f"{base_loc}{suffix}"
-                        else:
-                            # Real locations contain zero Jalisco/Mexico matches (e.g. Salt Lake City, UT)
-                            j["location"] = "; ".join(cleaned[:5])
-                        j.pop("_wd_multi_term", None)
-                        return
-            except Exception:
-                pass
+            d = _fetch_detail(detail_api)
+            if isinstance(d, dict) and isinstance(d.get("jobPostingInfo"), dict):
+                jpi = d["jobPostingInfo"]
+                desc = strip_html(jpi.get("jobDescription") or "")[:12000]
+                if desc and not j.get("description"):
+                    j["description"] = desc
+                raw_locs = [jpi.get("location")] + list(jpi.get("additionalLocations") or [])
+                cleaned = []
+                for rl in raw_locs:
+                    cl = _clean_workday_location(rl)
+                    if cl and cl not in cleaned:
+                        cleaned.append(cl)
+                if cleaned:
+                    matched_locs = [cl for cl in cleaned if location_class(cl, global_rules, global_cfg)]
+                    if matched_locs:
+                        others = len(cleaned) - len(matched_locs)
+                        base_loc = "; ".join(matched_locs[:2])
+                        suffix = f" (+{others} other location{'s' if others > 1 else ''})" if others > 0 else ""
+                        j["location"] = f"{base_loc}{suffix}"
+                    else:
+                        # Real locations contain zero Jalisco/Mexico matches (e.g. Salt Lake City, UT)
+                        j["location"] = "; ".join(cleaned[:5])
+                    j.pop("_wd_multi_term", None)
+                    return
 
         # Fallback when detail_api is unreachable or mocked offline without jobPostingInfo:
         # fail-closed on stemmer-prone 'El Salto' or explicit US URL paths.
@@ -1208,8 +1706,14 @@ def resolve_workday_multi_locations(jobs, title_rule_sets, global_rules, global_
             j["location"] = f"{j.get('location', 'Multiple Locations')} ({term})"
         j.pop("_wd_multi_term", None)
 
-    with ThreadPoolExecutor(max_workers=min(16, max(1, len(candidates)))) as ex:
-        list(ex.map(_resolve_one, candidates))
+    ordered = interleave_by_key(candidates, lambda j: _url_schedule_key(j.get("detail_api")))
+    workers = max(1, min(MAX_WORKDAY_DETAIL_WORKERS, len(ordered)))
+    if workers == 1:
+        for item in ordered:
+            _resolve_one(item)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as ex:
+            list(ex.map(_resolve_one, ordered))
 
 
 def dedupe_subscriber_jobs(jobs):
@@ -1844,20 +2348,25 @@ def assess_candidate_job_matches(
 
     # Pre-fetch full job descriptions concurrently (reusing `jd_cache` across subscribers)
     jd_cache = jd_cache if isinstance(jd_cache, dict) else {}
+    jd_lock = threading.Lock()
 
     def _hydrate_jd(j_item):
         k = j_item.get("key") or ""
-        if k and k in jd_cache and not j_item.get("description"):
-            j_item["description"] = jd_cache[k]
+        with jd_lock:
+            cached = jd_cache.get(k) if k else None
+        if cached and not j_item.get("description"):
+            j_item["description"] = cached
             return j_item["description"]
         desc = enrich_job_description(j_item)
         if k and desc:
-            jd_cache[k] = desc
+            with jd_lock:
+                jd_cache[k] = desc
         return desc
 
     if len(jobs) > 1:
-        with ThreadPoolExecutor(max_workers=min(8, len(jobs))) as ex:
-            list(ex.map(_hydrate_jd, jobs))
+        ordered_jd = interleave_by_key(jobs, lambda item: _url_schedule_key(item.get("detail_api")))
+        with ThreadPoolExecutor(max_workers=min(MAX_JD_HYDRATE_WORKERS, len(ordered_jd))) as ex:
+            list(ex.map(_hydrate_jd, ordered_jd))
     else:
         _hydrate_jd(jobs[0])
 
@@ -7351,8 +7860,10 @@ def refresh(cfg, companies, root=ROOT, today=None, send_email=True, subscriber_i
     `feedback_fetcher(today)` returns like-emails to learn from. Only the command line passes
     the real mailbox reader, so tests and library callers never open a mail connection."""
     today = today or today_utc()
+    _HTTP_GOVERNOR.reset()
     rules = build_rules(cfg)
-    results = fetch_all(companies, cfg, today=today)
+    fetch_stats = {}
+    results = fetch_all(companies, cfg, today=today, stats=fetch_stats)
     failed = [(c, err) for c, jobs, err in results if jobs is None]
     for c, err in failed:
         print(f"  skipped {c['name']}: {err}")
@@ -7434,8 +7945,18 @@ def refresh(cfg, companies, root=ROOT, today=None, send_email=True, subscriber_i
     n_new = sum(1 for j in jobs if j["is_new"])
     total_cvs = ai_stats["gemini_cvs"] + ai_stats["fallback_cvs"]
     models_str = ", ".join(sorted(ai_stats["models_used"])) or "none"
-    print(f"Fetched {ok}/{len(results)} boards. {len(jobs)} matching roles on main board, "
+    recovered = fetch_stats.get("recovered") or []
+    gov_stats = _HTTP_GOVERNOR.stats()
+    rec_note = f" ({len(recovered)} recovered on retry)" if recovered else ""
+    print(f"Fetched {ok}/{len(results)} boards{rec_note}. {len(jobs)} matching roles on main board, "
           f"{n_new} marked NEW, {len(fresh)} first seen this run.")
+    if gov_stats.get("transient_errors"):
+        print(
+            f"Fetch pacing: {gov_stats['requests']} paced request(s), "
+            f"{gov_stats['throttles']} rate-limit(s), "
+            f"{gov_stats['transient_errors']} transient retry event(s), "
+            f"{gov_stats['cooldown_seconds']}s shared cooldown."
+        )
     likes_line = ""
     if like_stats is not None:
         ignored = like_stats["invalid"] + like_stats["unknown"]
@@ -7463,6 +7984,7 @@ def refresh(cfg, companies, root=ROOT, today=None, send_email=True, subscriber_i
 
     summary = [f"### Jobs Sentinel · {stamp}",
                f"- Boards fetched: **{ok}/{len(results)}**"
+               + (f" ({len(recovered)} recovered on retry)" if recovered else "")
                + (f" (failed: {', '.join(c['name'] for c, _ in failed)})" if failed else ""),
                f"- Matching roles: **{len(jobs)}** · NEW: **{n_new}** · first seen this run: **{len(fresh)}**"]
     if send_email:
@@ -7492,11 +8014,13 @@ def refresh(cfg, companies, root=ROOT, today=None, send_email=True, subscriber_i
 
 
 def check(cfg, companies):
+    _HTTP_GOVERNOR.reset()
     rules = build_rules(cfg)
     all_rule_sets = [rules] + [build_rules(s) for s in get_subscribers(cfg)]
     bad = 0
     failed_list = []
-    for c, jobs, err in fetch_all(companies, cfg):
+    fetch_stats = {}
+    for c, jobs, err in fetch_all(companies, cfg, stats=fetch_stats):
         if jobs is None:
             bad += 1
             failed_list.append((c["name"], err))
@@ -7508,10 +8032,12 @@ def check(cfg, companies):
         print(f"ok    {c['name']:<26} {c['ats']:<16} {len(jobs):>5} jobs, "
               f"{in_area:>3} in Jalisco/remote-MX, {director:>3} director-level")
     ok = len(companies) - bad
-    print(f"\n{bad} of {len(companies)} boards failed." if bad else f"\nAll {len(companies)} boards responded.")
+    recovered = fetch_stats.get("recovered") or []
+    rec_note = f" ({len(recovered)} recovered on retry)" if recovered else ""
+    print(f"\n{bad} of {len(companies)} boards failed{rec_note}." if bad else f"\nAll {len(companies)} boards responded{rec_note}.")
     gha_summary(
         f"### Jobs Sentinel Board Health Check\n"
-        f"- Healthy boards: **{ok}/{len(companies)}**"
+        f"- Healthy boards: **{ok}/{len(companies)}**{rec_note}"
         + (f"\n- Unreachable boards ({bad}): " + ", ".join(f"`{n}` ({e})" for n, e in failed_list) if failed_list else "")
     )
     if failed_list:
