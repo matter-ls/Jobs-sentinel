@@ -3974,6 +3974,303 @@ class EndToEnd(unittest.TestCase):
             self.assertIn(name, main_wf)
         self.assertIn("git add -A -- state docs", main_wf)
 
+    def test_request_governor_enforces_shard_caps_pacing_and_shared_cooldown(self):
+        """Per-provider, per-shard, and per-host limits prevent Workday/ATS bursts without
+        convoy starvation, propagate shared shard cooldowns on 429, and parse Retry-After."""
+        import threading
+        import time as _time
+        from concurrent.futures import ThreadPoolExecutor
+        from datetime import datetime, timezone
+
+        # 1. Bucket classification across all supported ATS hosts + Gemini bypass
+        self.assertEqual(fj._rate_buckets_for_url("https://generativelanguage.googleapis.com/v1beta/models"), ())
+        wd5_keys = [k for k, _, _ in fj._rate_buckets_for_url("https://jabil.wd5.myworkdayjobs.com/wday/cxs/jabil/Jabil_Careers/jobs")]
+        self.assertEqual(wd5_keys, ["0:provider:workday", "1:shard:workday:wd5", "2:host:jabil.wd5.myworkdayjobs.com"])
+        dell_keys = [k for k, _, _ in fj._rate_buckets_for_url("https://enterpriseplatform.dell.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions")]
+        self.assertEqual(dell_keys, ["0:provider:oracle_hcm", "2:host:enterpriseplatform.dell.com"])
+
+        # 2. Retry-After parsing: int, float, RFC 9110 HTTP-date, clamping, and invalid input
+        ref_now = datetime(2026, 12, 5, 22, 0, 0, tzinfo=timezone.utc)
+        self.assertEqual(fj._parse_retry_after("7", now_utc=ref_now), 7.0)
+        self.assertEqual(fj._parse_retry_after("2.5", now_utc=ref_now), 2.5)
+        self.assertEqual(fj._parse_retry_after("Sat, 05 Dec 2026 22:00:18 GMT", now_utc=ref_now), 18.0)
+        self.assertEqual(fj._parse_retry_after("9999", now_utc=ref_now), float(fj.MAX_RETRY_AFTER_SEC))
+        self.assertIsNone(fj._parse_retry_after("not-a-date", now_utc=ref_now))
+
+        # 3. Multithreaded concurrency stress test (real semaphores, no sleep)
+        gov_live = fj._RequestGovernor(always_pace=False)
+        stress_urls = (
+            [f"https://co{i}.wd5.myworkdayjobs.com/wday/cxs/co{i}/ext/jobs" for i in range(6)] * 2
+            + [f"https://co{i}.wd1.myworkdayjobs.com/wday/cxs/co{i}/ext/jobs" for i in range(4)] * 2
+            + ["https://boards-api.greenhouse.io/v1/boards/demo/jobs?content=true"] * 8
+            + ["https://api.smartrecruiters.com/v1/companies/demo/postings"] * 8
+            + [f"https://ora{i}.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/x" for i in range(5)]
+            + [f"https://ef{i}.eightfold.ai/api/pcsx/search" for i in range(5)]
+        )
+
+        def _hit(u):
+            with gov_live.slot(u):
+                _time.sleep(0.015)
+                gov_live.record_success(u)
+
+        with ThreadPoolExecutor(max_workers=16) as ex:
+            list(ex.map(_hit, stress_urls))
+
+        peaks = gov_live.stats()["peaks"]
+        self.assertLessEqual(peaks.get("0:provider:workday", 0), 4)
+        self.assertLessEqual(peaks.get("1:shard:workday:wd5", 0), 2)
+        self.assertLessEqual(peaks.get("1:shard:workday:wd1", 0), 2)
+        self.assertLessEqual(peaks.get("2:host:boards-api.greenhouse.io", 0), 3)
+        self.assertLessEqual(peaks.get("2:host:api.smartrecruiters.com", 0), 3)
+        self.assertLessEqual(peaks.get("0:provider:oracle_hcm", 0), 3)
+        self.assertLessEqual(peaks.get("0:provider:eightfold", 0), 3)
+        for host_key, peak in peaks.items():
+            if host_key.startswith("2:host:") and "myworkdayjobs.com" in host_key:
+                self.assertEqual(peak, 1)
+
+        # 4. Convoy-starvation check: 4 threads blocked on wd5 must NOT block wd1
+        gov_convoy = fj._RequestGovernor(always_pace=False)
+        wd5_entered = threading.Barrier(2)
+        release_wd5 = threading.Event()
+        wd1_finished = threading.Event()
+
+        def _hold_wd5(idx):
+            u = f"https://t{idx}.wd5.myworkdayjobs.com/wday/cxs/t{idx}/ext/jobs"
+            with gov_convoy.slot(u):
+                if idx < 2:
+                    wd5_entered.wait(timeout=2.0)
+                release_wd5.wait(timeout=3.0)
+
+        threads = [threading.Thread(target=_hold_wd5, args=(i,)) for i in range(4)]
+        for th in threads:
+            th.start()
+        _time.sleep(0.05)  # let threads 2 & 3 queue on shard:wd5
+        with gov_convoy.slot("https://intel.wd1.myworkdayjobs.com/wday/cxs/intel/ext/jobs"):
+            wd1_finished.set()
+        release_wd5.set()
+        for th in threads:
+            th.join(timeout=3.0)
+        self.assertTrue(wd1_finished.is_set())
+
+        # 5. Deterministic pacing + shared shard cooldown + AIMD decay
+        now = [100.0]
+        sleeps = []
+
+        def fake_clock():
+            return now[0]
+
+        def fake_sleep(dt):
+            sleeps.append(round(dt, 3))
+            now[0] += dt
+
+        gov = fj._RequestGovernor(
+            clock=fake_clock,
+            sleep_fn=fake_sleep,
+            always_pace=True,
+            jitter_fn=lambda lo, hi: 0.0,
+        )
+        u_jabil = "https://jabil.wd5.myworkdayjobs.com/wday/cxs/jabil/Jabil_Careers/jobs"
+        u_nvidia = "https://nvidia.wd5.myworkdayjobs.com/wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs"
+        u_flex = "https://flextronics.wd1.myworkdayjobs.com/wday/cxs/flextronics/Careers/jobs"
+
+        with gov.slot(u_jabil):
+            pass
+        with gov.slot(u_nvidia):
+            pass
+        # Second wd5 call was spaced by at least wd5's 0.45s shard interval
+        self.assertTrue(any(s >= 0.45 for s in sleeps))
+
+        # 429 on jabil (wd5) with Retry-After=12 propagates to sibling nvidia (wd5) but NOT flex (wd1)
+        sleeps.clear()
+        gov.record_failure(u_jabil, status_code=429, retry_after=12.0, attempt=0)
+        with gov.slot(u_flex):
+            pass
+        self.assertLess(sum(sleeps), 1.0)  # wd1 is NOT stuck behind wd5's 12s cooldown
+
+        sleeps.clear()
+        with gov.slot(u_nvidia):
+            pass
+        self.assertGreaterEqual(sum(sleeps), 11.5)  # sibling on wd5 respects the shared 12s cooldown
+
+        # Consecutive successes decay the adaptive extra_interval back down
+        wd5_bucket = gov._buckets["1:shard:workday:wd5"]
+        extra_after_429 = wd5_bucket.extra_interval
+        self.assertGreater(extra_after_429, 0.0)
+        for _ in range(3):
+            gov.record_success(u_nvidia)
+        self.assertLess(wd5_bucket.extra_interval, extra_after_429)
+
+    def test_http_json_workday_headers_retry_after_and_gzip_recovery(self):
+        """Real http_json attaches Workday same-origin headers, retries 429 and truncated gzip
+        via the governor, and fails fast on permanent 404 without cooling down the shard."""
+        import io
+        import gzip as _gzip
+
+        captured_headers = []
+        calls = {"n": 0}
+        wd_url = "https://flextronics.wd1.myworkdayjobs.com/wday/cxs/flextronics/Careers/jobs"
+
+        class _Resp:
+            def __init__(self, body_bytes, encoding=""):
+                self._body = body_bytes
+                self.headers = {"Content-Encoding": encoding} if encoding else {}
+
+            def read(self):
+                return self._body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=30):
+            captured_headers.append(dict(req.header_items()))
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise error.HTTPError(
+                    req.full_url, 429, "Too Many Requests",
+                    {"Retry-After": "9"}, io.BytesIO(b"rate limited"),
+                )
+            if calls["n"] == 2:
+                # Truncated gzip triggers zlib.error / EOFError -> retried cleanly
+                return _Resp(b"\x1f\x8b\x08\x00truncated", encoding="gzip")
+            return _Resp(_gzip.compress(b'{"total": 1, "jobPostings": []}'), encoding="gzip")
+
+        fj._HTTP_GOVERNOR.reset()
+        with patch.object(fj.request, "urlopen", side_effect=fake_urlopen):
+            res = fj.http_json(wd_url, {"limit": 20, "offset": 0, "searchText": "Zapopan"}, retries=3)
+        self.assertEqual(res, {"total": 1, "jobPostings": []})
+        self.assertEqual(calls["n"], 3)
+        hdrs_low = {k.lower(): v for k, v in captured_headers[0].items()}
+        self.assertEqual(hdrs_low.get("origin"), "https://flextronics.wd1.myworkdayjobs.com")
+        self.assertEqual(hdrs_low.get("referer"), "https://flextronics.wd1.myworkdayjobs.com/en-US/Careers")
+        self.assertIn("en-us", (hdrs_low.get("accept-language") or "").lower())
+
+        # Permanent 404 must fail on attempt 1 and MUST NOT increment governor transient errors
+        fj._HTTP_GOVERNOR.reset()
+        bad_calls = {"n": 0}
+
+        def fake_404(req, timeout=30):
+            bad_calls["n"] += 1
+            raise error.HTTPError(req.full_url, 404, "Not Found", {}, io.BytesIO(b"nope"))
+
+        with patch.object(fj.request, "urlopen", side_effect=fake_404):
+            with self.assertRaises(error.HTTPError):
+                fj.http_json(wd_url, {"limit": 20}, retries=3)
+        self.assertEqual(bad_calls["n"], 1)
+        self.assertEqual(fj._HTTP_GOVERNOR.stats()["transient_errors"], 0)
+
+    def test_fetch_all_interleaves_recovers_transient_boards_and_dedupes_workday_details(self):
+        """fetch_all spreads requests across providers/shards, preserves original company order,
+        recovers transient Workday failures on Pass 2 without retrying permanent 404s, and
+        resolve_workday_multi_locations deduplicates detail_api calls at bounded concurrency."""
+        import threading
+        import time as _time
+
+        # 1. Real companies.json interleaving: preserves all 109 boards and avoids same-shard runs
+        real_companies = fj.load_json(Path(fj.ROOT) / "companies.json", {}).get("companies", [])
+        interleaved = fj.interleave_by_key(real_companies, fj._company_schedule_key)
+        self.assertEqual(len(interleaved), len(real_companies))
+        self.assertEqual({c["name"] for c in interleaved}, {c["name"] for c in real_companies})
+        first_20_keys = [fj._company_schedule_key(c) for c in interleaved[:20]]
+        for a, b in zip(first_20_keys, first_20_keys[1:]):
+            self.assertNotEqual(a, b)
+
+        # 2. fetch_all: preserves order, recovers transient 429/TimeoutError on Pass 2, skips 404
+        synthetic = [
+            {"name": "WD-Flaky", "ats": "workday", "tenant": "flaky", "wd": "wd5", "site": "Ext", "search_terms": ["Zapopan"]},
+            {"name": "GH-Dead", "ats": "greenhouse", "board": "deadco"},
+            {"name": "WD-Timeout", "ats": "workday", "tenant": "slowco", "wd": "wd1", "site": "Ext", "search_terms": ["Zapopan"]},
+            {"name": "GH-Good", "ats": "greenhouse", "board": "goodco"},
+        ]
+        attempts = {"flaky": 0, "deadco": 0, "slowco": 0, "goodco": 0}
+        lock = threading.Lock()
+
+        def flaky_http(url, payload=None, retries=3, **kwargs):
+            with lock:
+                if "flaky.wd5" in url:
+                    attempts["flaky"] += 1
+                    if attempts["flaky"] == 1:
+                        raise error.HTTPError(url, 429, "Too Many Requests", {}, None)
+                    return {"total": 1, "jobPostings": [{
+                        "title": "Director of Ops", "externalPath": "/job/Zapopan/Dir_1",
+                        "locationsText": "Zapopan, Jalisco", "postedOn": "Posted Today", "bulletFields": ["JR1"],
+                    }]}
+                if "deadco" in url:
+                    attempts["deadco"] += 1
+                    raise error.HTTPError(url, 404, "Not Found", {}, None)
+                if "slowco.wd1" in url:
+                    attempts["slowco"] += 1
+                    if attempts["slowco"] == 1:
+                        raise TimeoutError("read timed out")
+                    return {"total": 1, "jobPostings": [{
+                        "title": "VP Engineering", "externalPath": "/job/GDL/VP_2",
+                        "locationsText": "Guadalajara, Jalisco", "postedOn": "Posted Today", "bulletFields": ["JR2"],
+                    }]}
+                if "goodco" in url:
+                    attempts["goodco"] += 1
+                    return {"jobs": [{"id": "g1", "title": "Director, Product",
+                                      "location": {"name": "Guadalajara, Mexico"},
+                                      "absolute_url": "https://example.com/g1"}]}
+            raise AssertionError("unexpected url " + url)
+
+        fj.http_json = flaky_http
+        stats = {}
+        out = fj.fetch_all(synthetic, {**CFG, "max_workers": 32}, today=date(2026, 12, 5), stats=stats, retry_pause=0.0)
+        # Exact original order preserved
+        self.assertEqual([c["name"] for c, _, _ in out], [c["name"] for c in synthetic])
+        # Both transient Workday boards recovered on Pass 2; permanent 404 was NOT retried
+        self.assertIsNotNone(out[0][1])
+        self.assertIsNone(out[1][1])
+        self.assertIsNotNone(out[2][1])
+        self.assertIsNotNone(out[3][1])
+        self.assertEqual(attempts["deadco"], 1)
+        self.assertEqual(attempts["flaky"], 2)
+        self.assertEqual(attempts["slowco"], 2)
+        self.assertEqual(set(stats["recovered"]), {"WD-Flaky", "WD-Timeout"})
+
+        # 3. resolve_workday_multi_locations: deduplicates identical detail_api & caps concurrency
+        active = {"n": 0, "peak": 0}
+        seen_urls = []
+        seen_timeouts = []
+        detail_lock = threading.Lock()
+
+        def detail_http(url, payload=None, retries=2, timeout=25):
+            with detail_lock:
+                active["n"] += 1
+                active["peak"] = max(active["peak"], active["n"])
+                seen_urls.append(url)
+                seen_timeouts.append((retries, timeout))
+            _time.sleep(0.015)
+            with detail_lock:
+                active["n"] -= 1
+            return {"jobPostingInfo": {"location": "Zapopan, Jalisco, Mexico",
+                                       "additionalLocations": ["Austin, TX"],
+                                       "jobDescription": "<p>Lead site operations in Zapopan.</p>"}}
+
+        fj.http_json = detail_http
+        multi_jobs = []
+        for idx in range(8):
+            # Intentionally create two jobs sharing the exact same detail_api (idx 0 & 1)
+            co_idx = 0 if idx < 2 else (idx % 3)
+            shared_id = "shared" if idx < 2 else f"job_{idx}"
+            multi_jobs.append({
+                "key": f"workday:Co:{idx}",
+                "company": f"Co{co_idx}",
+                "ats": "workday",
+                "title": f"Director of Engineering {idx}",
+                "location": "2 Locations",
+                "url": f"https://co{co_idx}.wd5.myworkdayjobs.com/en-US/ext/job/{shared_id}",
+                "detail_api": f"https://co{co_idx}.wd5.myworkdayjobs.com/wday/cxs/co{co_idx}/ext/job/{shared_id}",
+                "_wd_multi_term": "Zapopan",
+            })
+        fj.resolve_workday_multi_locations(multi_jobs, [RULES], RULES, CFG)
+        self.assertEqual(len(seen_urls), 7)  # 8 jobs, 2 shared the same detail_api -> 7 HTTP calls
+        self.assertLessEqual(active["peak"], fj.MAX_WORKDAY_DETAIL_WORKERS)
+        self.assertTrue(all(r >= 2 and t >= 25 for r, t in seen_timeouts))
+        self.assertTrue(all("Zapopan" in j["location"] for j in multi_jobs))
+
 
 if __name__ == "__main__":
     unittest.main()
