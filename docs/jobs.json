@@ -18,24 +18,6 @@
   "eff_date": "2026-12-02"
  },
  {
-  "key": "workday:Flex:WD235191",
-  "company": "Flex",
-  "ats": "workday",
-  "title": "Director, Inventory Control",
-  "location": "Mexico, Guadalajara",
-  "team": "",
-  "url": "https://flextronics.wd1.myworkdayjobs.com/en-US/Careers/job/Mexico-Guadalajara/Director--Inventory-Control_WD235191-1",
-  "posted_at": "2026-11-27",
-  "company_industry": "EMS, Hardware & Supply Chain Manufacturing",
-  "company_description": "Global Tier-1 Electronics Manufacturing Services (EMS) and supply chain leader ($26B+ revenue) building cloud/data center infrastructure, automotive, healthcare, and industrial hardware, with flagship campuses in Zapopan and Tlajomulco hosting regional operations and Global Business Services (GBS).",
-  "loc_class": "jalisco",
-  "discovered_now": false,
-  "first_seen": "2026-11-28",
-  "baseline": false,
-  "is_new": false,
-  "eff_date": "2026-11-27"
- },
- {
   "key": "greenhouse:Toshiba Global Commerce Solutions:5301123007",
   "company": "Toshiba Global Commerce Solutions",
   "ats": "greenhouse",
@@ -88,24 +70,6 @@
   "baseline": true,
   "is_new": false,
   "eff_date": "2026-11-09"
- },
- {
-  "key": "workday:Avnet:JR-023909",
-  "company": "Avnet",
-  "ats": "workday",
-  "title": "Mexico Country Manager, Shared Services",
-  "location": "Tlaquepaque, Jalisco, Mexico",
-  "team": "",
-  "url": "https://avnet.wd1.myworkdayjobs.com/en-US/External/job/Tlaquepaque-Jalisco-Mexico/Mexico-Country-Manager--Shared-Services_JR-023909",
-  "posted_at": null,
-  "company_industry": "Electronic Components Distribution & Supply Chain",
-  "company_description": "Fortune 500 global electronic component distributor and embedded design/supply-chain solutions provider connecting semiconductor manufacturers with OEM/EMS customers from a major operations hub in Guadalajara/Tlaquepaque.",
-  "loc_class": "jalisco",
-  "discovered_now": false,
-  "first_seen": "2026-11-08",
-  "baseline": true,
-  "is_new": false,
-  "eff_date": "2026-11-08"
  },
  {
   "key": "workday:Citi:26996393",
@@ -214,24 +178,6 @@
   "baseline": false,
   "is_new": false,
   "eff_date": "2026-08-17"
- },
- {
-  "key": "ashby:Kueski:e1261953-7bcc-45db-a54e-fc2e0bdfbc89",
-  "company": "Kueski",
-  "ats": "ashby",
-  "title": "Director of Product Management, Customer Products & Platform",
-  "location": "Mexico (remote)",
-  "team": "Product",
-  "url": "https://jobs.ashbyhq.com/Kueski/e1261953-7bcc-45db-a54e-fc2e0bdfbc89",
-  "posted_at": "2026-07-17",
-  "company_industry": "Fintech — Consumer Digital Lending & Buy Now, Pay Later (BNPL)",
-  "company_description": "Guadalajara-headquartered Mexican fintech unicorn-scale leader pioneering AI-underwritten Buy-Now-Pay-Later (Kueski Pay) and consumer credit across Mexico's e-commerce and retail ecosystem.",
-  "loc_class": "remote_mx",
-  "discovered_now": false,
-  "first_seen": "2026-11-08",
-  "baseline": true,
-  "is_new": false,
-  "eff_date": "2026-07-17"
  },
  {
   "key": "greenhouse:Flexport:7651413",
