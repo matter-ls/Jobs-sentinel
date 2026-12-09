@@ -1,5 +1,23 @@
 [
  {
+  "key": "workday:Flex:WD236430",
+  "company": "Flex",
+  "ats": "workday",
+  "title": "Director, Business Excellence (Automotive)",
+  "location": "Mexico, Guadalajara",
+  "team": "",
+  "url": "https://flextronics.wd1.myworkdayjobs.com/en-US/Careers/job/Mexico-Guadalajara/Director--Business-Excellence--Automotive-_WD236430",
+  "posted_at": "2026-12-09",
+  "company_industry": "EMS, Hardware & Supply Chain Manufacturing",
+  "company_description": "Global Tier-1 Electronics Manufacturing Services (EMS) and supply chain leader ($26B+ revenue) building cloud/data center infrastructure, automotive, healthcare, and industrial hardware, with flagship campuses in Zapopan and Tlajomulco hosting regional operations and Global Business Services (GBS).",
+  "loc_class": "jalisco",
+  "discovered_now": true,
+  "first_seen": "2026-12-09",
+  "baseline": false,
+  "is_new": true,
+  "eff_date": "2026-12-09"
+ },
+ {
   "key": "workday:AstraZeneca:R-262125",
   "company": "AstraZeneca",
   "ats": "workday",
