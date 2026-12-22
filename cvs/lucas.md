@@ -29,6 +29,7 @@ Business transformation, process intelligence, and operations technology leader 
 - **Enterprise Celonis Governance & Data Modeling:** Deployed and governed Celonis as the enterprise process intelligence standard, defining canonical event-log data models, conformance rules, and measurement standards across global business workflows.
 - **End-to-End Process Diagnosis & CI Portfolio:** Executed deep-dive diagnostic studies across international geographies, partnering with Global Process Owners (GPOs) and functional leadership to translate bottleneck findings into a prioritized Continuous Improvement (CI) roadmap with tracked multi-million-dollar ROI.
 - **Executive Performance Reporting & Enablement:** Established recurring executive scorecards and process baselines while training and enabling regional functional teams to embed data-driven continuous improvement into daily operations.
+- **Material Waste Reduction:** Saved 10 million in materials and APIs from expiring by improving forecasting of needs and reducing variance in the manufacturing process by 20 percent
 
 ### Wizeline | Guadalajara, Mexico
 *Company Profile: Global AI-native digital product engineering, cloud data architecture, and enterprise software consultancy headquartered in Silicon Valley and Guadalajara serving Fortune 500 technology, media, and financial services clients.*
